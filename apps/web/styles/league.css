@@ -951,6 +951,207 @@
   font-size: 14px;
 }
 
+/* The first time on the highest level (components/league/FirstTop.tsx): over the whole window, on the lobby's own picture in the
+   dark. Where everything is at which moment stands in lib/league/firstTop; the sizes in pixels come from there too. */
+/* Also while a season is worn, whose windows leave room for their caps (dialogs.css). */
+:is(:root, :root[data-theme]) .modalBackdrop:has(> .modalScale > .firstTop) {
+  --room-above: 0px;
+  --room-below: 0px;
+  --window-side: 0px;
+  padding: 0;
+}
+
+.modalScale:has(> .firstTop) {
+  display: contents;
+}
+
+.firstTop.glass {
+  /* The whole screen: no edge, and so no corners on it. */
+  --frame-lines: none;
+  --frame-light: none;
+  width: 100vw;
+  max-width: none;
+  height: calc(100dvh - var(--app-top));
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--text-primary);
+}
+
+/* Its own picture covers it all: glass behind that is seen by nobody, and drawn anew in every frame. */
+.firstTop[role="dialog"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* It fills the screen: it only comes out of the dark, and does not grow. */
+.modalBackdrop > .modalScale > .firstTop[role="dialog"] {
+  animation-name: backdropIn;
+}
+
+.modalBackdrop[data-state="closing"] > .modalScale > .firstTop[role="dialog"] {
+  animation-name: backdropOut;
+}
+
+.ftPage,
+.ftThings,
+.ftThings > canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* The scene has its own picture behind it: the lobby's, darker. It covers the whole surface of the window. */
+.ftPage {
+  background:
+    linear-gradient(rgb(var(--cup-layer-rgb) / 0.78), rgb(var(--cup-layer-rgb) / 0.78)),
+    var(--bg-lobby) center / cover no-repeat,
+    var(--cup-layer);
+}
+
+.ftThings > canvas {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ftThings > :is(img, span) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+}
+
+.ftThings > .ftStand {
+  width: var(--stand);
+}
+
+.ftThings > .ftTrophy {
+  width: var(--trophy);
+}
+
+.ftThings > .ftMedal {
+  width: var(--struck);
+  height: var(--struck);
+}
+
+.ftMedal > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The still one waits under the film. */
+.ftMedal > img:not(:last-child) {
+  visibility: hidden;
+}
+
+/* Until its pictures are here there is nothing to be seen. */
+.ftPage[data-is="comes"] :is([data-part], canvas) {
+  visibility: hidden;
+}
+
+/* Under the marble. */
+.ftWords {
+  position: absolute;
+  inset: var(--foot, 75%) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 28px;
+  padding: 0 16px env(safe-area-inset-bottom);
+  container-type: size;
+}
+
+.ftWords :is(h2, ul, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ftWords > h2 {
+  flex-basis: 100%;
+  color: color-mix(in srgb, var(--cup-gold) 84%, #fff);
+  font-size: clamp(22px, min(22cqh, 4.2cqw), 58px);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: 0 2px 10px rgb(var(--shadow-rgb) / 0.9);
+}
+
+.ftGifts {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.ftGifts li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ftGifts li:first-child {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ftGifts b {
+  display: block;
+  font-size: clamp(18px, 13cqh, 28px);
+  line-height: 1.25;
+}
+
+.ftGifts small {
+  color: var(--text-secondary);
+  font-size: clamp(13px, 7.5cqh, 16px);
+}
+
+/* Never as large as the medal of the level. */
+.ftGifts img {
+  width: min(56cqh, 0.62 * var(--medal, 0px));
+  aspect-ratio: 1;
+}
+
+.ftAnswers {
+  display: flex;
+  gap: 12px;
+  /* Its place is kept, so that nothing moves when the buttons come. */
+  min-height: 44px;
+}
+
+.ftAnswers .uiButton {
+  min-width: 120px;
+  font-size: 16px;
+  animation: weComes 300ms linear backwards;
+}
+
+.ftFailed {
+  position: absolute;
+  bottom: 4px;
+  color: var(--danger-text);
+  font-size: 15px;
+}
+
+/* It lies over the place of the words. */
+.ftSkip {
+  position: absolute;
+  right: 0;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+}
+
+.ftSkip .uiButton {
+  min-width: 160px;
+}
+
 /* A phone: the whole screen, one thing under the other. */
 @media (orientation: portrait) and (max-width: 768px) {
   .modalBackdrop:has(> .modalScale > :is(.leagueDialog, .weekEnd)) {
@@ -1083,5 +1284,28 @@
 
   .weWords {
     padding: 2px 16px 32px;
+  }
+
+  .ftGifts {
+    gap: 18px;
+  }
+
+  .ftGifts li:last-child {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
+
+  .ftGifts b {
+    font-size: 17px;
+  }
+
+  .ftGifts img {
+    width: min(30cqh, 0.62 * var(--medal, 0px));
+  }
+
+  .ftAnswers {
+    flex-basis: 100%;
+    justify-content: center;
   }
 }

@@ -11,7 +11,7 @@ import { signed, weekDates } from "../../lib/league/ownWeek";
 import type { LeagueTexts } from "../../lib/league/texts";
 import { useClimb, type Climb } from "../../lib/league/useClimb";
 import { usePrizeGift } from "../../lib/league/usePrizeGift";
-import type { ClosedWeeks, EndedWeeks } from "../../lib/league/useWeekEnd";
+import { isFirstTop, type ClosedWeeks, type EndedWeeks } from "../../lib/league/useWeekEnd";
 import { loadParcelArt, lookOf } from "../../lib/parcels/art";
 import { letFall } from "../../lib/teams/fallenGift";
 import { withNodes } from "../../lib/teams/withNodes";
@@ -35,18 +35,19 @@ export interface WeekEndProps {
 
 /**
  * How the player's last week in the league ended, and what they have missed since. Whoever goes up sees the medal of the new level
- * come out of the old one first; all else is only told.
+ * come out of the old one first; all else is only told. The first time on the highest level has had a scene of its own before this.
  */
 export function WeekEnd({ ended, token, playClick, labels, locale, t, onDone }: WeekEndProps) {
   const { closed } = ended;
   const { result, away } = closed;
   const level = levelAfter(closed);
   const goesUp = result?.outcome === "up" && away === null;
-  const climb = useClimb(level, goesUp);
+  const climb = useClimb(level, goesUp && !isFirstTop(closed));
   const [isSkipped, setIsSkipped] = useState(false);
   const isTold = climb.isTold || isSkipped;
   const skip = (): void => {
     playClick();
+    climb.hush();
     setIsSkipped(true);
   };
   const gift = usePrizeGift(token, result?.week ?? null);

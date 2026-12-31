@@ -18,6 +18,7 @@ const FIVES: readonly EffectName[] = ["fivesScore1", "fivesScore2", "fivesScore3
 const PARCEL: readonly EffectName[] = ["parcelCharge", "parcelSmall", "parcelClub", "parcelCasket", "parcelEgg"];
 const TEAM: readonly EffectName[] = ["teamFounded"];
 const CRYSTAL: readonly EffectName[] = ["crystal1", "crystal5", "crystal10", "crystal11", "crystal12", "crystal15", "crystal20", "crystal21", "crystal22"];
+const LEAGUE: readonly EffectName[] = ["leagueUp", "leagueMetal", "leagueTop"];
 const PYRAMID_FILES = ["pyramid_alone.mp3", "pyramid_pick.mp3", "pyramid_stuck.mp3", "pyramid_undo.mp3"];
 const wood = "sound.wood";
 const PACKS = STORE_CATALOG.filter((item) => item.kind === "sound_pack").map((item) => item.id);
@@ -39,7 +40,7 @@ describe("the file of each sound", () => {
     const files = effectFiles(wood);
     expect(files.tilePlaced).toEqual([1, 2, 3].map((n) => `/assets/shop/sound/wood/tile_placed-${n}.mp3`));
     expect(files.matchWin).toEqual(["/assets/shop/sound/wood/match_win.mp3"]);
-    for (const name of [...OTHERS, ...PYRAMID, ...DAILY, ...FIVES, ...TEAM, ...CRYSTAL]) expect(files[name]).toEqual(effectFiles(undefined)[name]);
+    for (const name of [...OTHERS, ...PYRAMID, ...DAILY, ...FIVES, ...TEAM, ...CRYSTAL, ...LEAGUE]) expect(files[name]).toEqual(effectFiles(undefined)[name]);
   });
 
   it("is there for every pack in the store", () => {
@@ -135,6 +136,20 @@ describe("the page's sound effects", () => {
     for (const name of CRYSTAL) page.effects.play(name);
     await settled();
     expect(names(page.started).sort()).toEqual([1, 5, 10, 11, 12, 15, 20, 21, 22].map((level) => `crystal_level_${level}.mp3`).sort());
+  });
+
+  it("asks for the sound of one climb in the league alone, each has its own file, and none is heard while the sound is off", async () => {
+    page.effects.loadSound("leagueTop");
+    await settled();
+    expect(names(page.asked)).toEqual(["league_top.mp3"]);
+    for (const name of LEAGUE) page.effects.play(name);
+    await settled();
+    const files = ["league_metal.mp3", "league_top.mp3", "league_up.mp3"];
+    expect(names(page.started).sort()).toEqual(files);
+    page.effects.configure({ muted: true, volume: 1, pack: undefined });
+    for (const name of LEAGUE) page.effects.voice(undefined, new AbortController().signal).play(name);
+    await settled();
+    expect(page.started).toHaveLength(files.length);
   });
 
   it("asks again when the place opens the next time for a file that did not come", async () => {

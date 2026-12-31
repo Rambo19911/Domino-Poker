@@ -15,6 +15,9 @@ export interface EndedWeeks {
   readonly bestLevel: number;
 }
 
+/** They have ended on the highest level, as never before. Told on whichever level they are by now: who was away since has not seen it either. */
+export const isFirstTop = ({ result }: ClosedWeeks): boolean => result?.topWeeks === 1;
+
 export interface WeekEndNow {
   /** To be shown now, before the league's window; null: there is nothing the player has not seen. */
   readonly shown: EndedWeeks | null;

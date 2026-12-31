@@ -9,7 +9,7 @@ import { COLUMN, LEAGUE_EMBLEM } from "../../lib/league/leaguePictures";
 import { daysShown, gaugeOf, goalOf, weekdayOf, type DayShown, type Goal, type LeagueDay, type OwnWeek } from "../../lib/league/ownWeek";
 import { leagueTexts, type LeagueTexts } from "../../lib/league/texts";
 import { useLeague, type LeagueNow } from "../../lib/league/useLeague";
-import { useWeekEnd } from "../../lib/league/useWeekEnd";
+import { isFirstTop, useWeekEnd } from "../../lib/league/useWeekEnd";
 import { useSwitches } from "../../lib/switches/useSwitches";
 import { withNodes } from "../../lib/teams/withNodes";
 import { formatNumber } from "../../lib/text/format";
@@ -25,6 +25,7 @@ import { CloseIcon } from "../ui/CloseIcon";
 import { IconButton } from "../ui/IconButton";
 import { Presence } from "../usePresence";
 import { Sum } from "./DayResult";
+import { FirstTop } from "./FirstTop";
 import { LeagueGroup } from "./LeagueGroup";
 import { LeagueRulesDialog } from "./LeagueRulesDialog";
 import { WeekEnd } from "./WeekEnd";
@@ -46,6 +47,8 @@ export function LeagueLayer({ token, audio, labels, locale, onPlay, onClose }: L
   const t = useMemo(() => leagueTexts(locale), [locale]);
   const now = useLeague(token);
   const { shown: ended, isAsked, onDone } = useWeekEnd(now, token);
+  const [isTopSeen, setIsTopSeen] = useState(false);
+  const isTop = ended !== null && isFirstTop(ended.closed) && !isTopSeen;
   const playClick = (): void => audio.play("uiClick");
   const press = (go: () => void) => (): void => {
     playClick();
@@ -53,7 +56,10 @@ export function LeagueLayer({ token, audio, labels, locale, onPlay, onClose }: L
   };
   return (
     <PlayerWindows labels={labels} playClick={playClick} inPlace>
-      <Presence open={ended !== null}>
+      <Presence open={isTop}>
+        <FirstTop token={token} playClick={playClick} locale={locale} t={t} onDone={() => setIsTopSeen(true)} />
+      </Presence>
+      <Presence open={ended !== null && !isTop}>
         {ended && <WeekEnd ended={ended} token={token} playClick={playClick} labels={labels} locale={locale} t={t} onDone={press(onDone)} />}
       </Presence>
       {ended === null ? <League now={now} isAsked={isAsked} press={press} audio={audio} labels={labels} locale={locale} t={t} onPlay={onPlay} onClose={onClose} /> : null}

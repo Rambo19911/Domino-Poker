@@ -15,7 +15,8 @@ const componentsDir = join(web, "components");
 const EXCEPTIONS: Readonly<Record<string, string>> = {
   cupPanel: "the layer of the cup, the bosses and Teams fills the screen: a place, not a window",
   classicRoomsPanel: "the open rooms' layer fills the screen: a place, not a window",
-  victory: "who has won is shown over the table itself, on no window"
+  victory: "who has won is shown over the table itself, on no window",
+  firstTop: "the scene of the first time on 0-0 fills the screen with a picture of its own: glass behind it would be drawn for nobody"
 };
 
 const sources = readdirSync(componentsDir, { recursive: true, encoding: "utf8" })

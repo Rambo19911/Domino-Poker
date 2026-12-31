@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { locales, type Locale } from "../../apps/web/lib/i18n";
 import { leagueTexts } from "../../apps/web/lib/league/texts";
+import { TOP_GIFTS } from "../../apps/web/lib/league/topGifts";
 import { daysOf, groupOf, myLeague, newcomer, NOT_DRAWN, personRow, todayCounted, type Open } from "../../apps/web/test/league/answers";
 import { keyOf } from "../../apps/web/test/publicKey";
 import { endOf, HALF_A_DAY, TODAY } from "../../apps/web/test/league/leagueServer";
@@ -35,10 +36,13 @@ async function open(page: Page, said: Said, language: Locale = "en"): Promise<vo
   await expect(page.locator(".lgStairs")).toBeVisible({ timeout: 60_000 });
 }
 
-/** The server remembers which week was seen. */
-async function answer(page: Page, [me, group]: Said, language: Locale, parcels: readonly Parcel[] = []): Promise<void> {
+/** The server remembers which week was seen, which gifts were opened and what is worn. Given back: what the page has told it, by the address. */
+async function answer(page: Page, [me, group]: Said, language: Locale, parcels: readonly Parcel[] = []): Promise<(path: string) => readonly unknown[]> {
   const late = Date.now() - me.serverNow;
   let closed = me.closed;
+  const told: { readonly path: string; readonly body: unknown }[] = [];
+  const opened = (): readonly unknown[] => heard("/parcels/open").map((body) => (body as { readonly ref: string }).ref);
+  const heard = (path: string): readonly unknown[] => told.filter((one) => one.path === path).map(({ body }) => body);
   const answers: Readonly<Record<string, unknown>> = {
     "/auth/me": { user: { id: "league-e2e", publicKey: keyOf("league-e2e"), username: "Marta", avatar: "avatar-01" }, stats: { wins: 3, losses: 1, gamesPlayed: 4 }, rankBadge: null, balance: 5_000, language },
     "/store/owned": { owned: [] },
@@ -46,7 +50,7 @@ async function answer(page: Page, [me, group]: Said, language: Locale, parcels: 
     "/league/me": { ...me, serverNow: me.serverNow + late, dayEndsAt: me.dayEndsAt + late, weekEndsAt: me.weekEndsAt + late },
     "/league/group": group,
     "/league/seen": { read: true },
-    "/parcels": { parcels }
+    "/parcels/open": { awarded: 0, balance: 5_000 }
   };
   await page.addInitScript((locale) => {
     localStorage.setItem("domino-poker-auth-token", "e2e");
@@ -58,10 +62,17 @@ async function answer(page: Page, [me, group]: Said, language: Locale, parcels: 
     (route) => {
       const [path, isPost] = [new URL(route.request().url()).pathname, route.request().method() === "POST"];
       if (path === "/league/seen" && isPost) closed = null;
-      const said = path === "/league/me" ? { ...(answers[path] as Open), closed } : answers[path];
-      return route.fulfill({ status: said === undefined ? 404 : 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, body: JSON.stringify(said ?? {}) });
+      if (isPost || route.request().method() === "PUT") told.push({ path, body: route.request().postDataJSON() });
+      const now: Readonly<Record<string, () => unknown>> = {
+        "/league/me": () => ({ ...(answers["/league/me"] as Open), closed }),
+        "/parcels": () => ({ parcels: parcels.filter(({ ref }) => !opened().includes(ref)) }),
+        "/store/loadout": () => ({ loadout: {}, public: {}, saved: true, ...(heard("/store/loadout").at(-1) as object | undefined) })
+      };
+      const said = now[path]?.() ?? answers[path];
+      return route.fulfill({ status: said === undefined ? 404 : 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "*" }, body: JSON.stringify(said ?? {}) });
     }
   );
+  return heard;
 }
 
 /** Words that lie on others, are cut off, or stand outside of the window. */
@@ -241,6 +252,70 @@ test("the end of a week is shown once, and the league is behind it", async ({ pa
   await expect(weekEnd(page)).toHaveCount(0);
 });
 
+// ---- the first time on the highest level ----
+
+const FIRST: Closed = { week: LAST_WEEK, result: { ...RESULT, topWeeks: 1 }, away: null };
+const GIFTS = Object.values(TOP_GIFTS).map(({ id }): Parcel => ({ ref: id, kind: "egg", coins: 0, item: id, why: { of: "newThing" } }));
+const firstTop = (page: Page) => page.locator(".firstTop");
+
+async function openFirstTop(page: Page, language: Locale = "en"): Promise<Awaited<ReturnType<typeof answer>>> {
+  const heard = await answer(page, [myLeague({ level: 10, closed: FIRST }), groupOf(23)], language, GIFTS);
+  await page.goto("about:blank");
+  await page.goto("/#league");
+  await expect(firstTop(page)).toBeVisible({ timeout: 60_000 });
+  return heard;
+}
+
+for (const size of [COMPUTER, LARGE, PHONE, NARROW]) {
+  test(`every word of the first time on 0-0 stands under the marble and in sight in every language at ${size.width} px`, async ({ page }) => {
+    test.setTimeout(400_000);
+    await page.setViewportSize(size);
+    await mockSocial(page);
+    const found: string[] = [];
+    for (const { code } of locales) {
+      await openFirstTop(page, code);
+      await expect(firstTop(page).getByRole("button")).toHaveCount(2);
+      found.push(...(await allInSight(page, ".firstTop")).map((fault) => `${code}: ${fault}`));
+      const places = await firstTop(page).evaluate((scene) => {
+        const [stand, words, emblem, medal, ...rest] = [".ftStand", "h2[data-part]", ".ftGifts img", ".ftMedal", ".ftGifts", ".ftAnswers"].map((part) => scene.querySelector(part)!.getBoundingClientRect());
+        return { over: stand!.bottom - words!.top, under: Math.max(...rest.map(({ bottom }) => bottom)) - window.innerHeight, emblem: emblem!.width / medal!.width };
+      });
+      if (places.over > 1 || places.under > 0) found.push(`${code}: ${JSON.stringify(places)}`);
+      expect(places.emblem, "the emblem is no larger than the medal").toBeLessThan(0.8);
+    }
+    expect(found).toEqual([]);
+  });
+}
+
+for (const size of [COMPUTER, PHONE]) {
+  test(`the first time on 0-0 fills the whole window at ${size.width} px, whatever the player wears`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockSocial(page);
+    await openFirstTop(page);
+    for (const theme of ["emerald", "luminous", "crystal-cave", "winter", "spring", "summer", "autumn"]) {
+      const { x, y, width, height } = await firstTop(page).evaluate((scene, name) => {
+        document.documentElement.dataset.theme = name;
+        return scene.getBoundingClientRect();
+      }, theme);
+      expect([x, y, width, height], theme).toEqual([0, 0, size.width, size.height]);
+    }
+  });
+}
+
+test("what the first time on 0-0 brings is opened and put on there, and then the week is told", async ({ page }) => {
+  await page.setViewportSize(COMPUTER);
+  await mockSocial(page);
+  const heard = await openFirstTop(page);
+  await expect.poll(() => heard("/parcels/open")).toHaveLength(3);
+  await expect(async () => {
+    await firstTop(page).getByRole("button", { name: "Equip" }).click({ timeout: 1_000 });
+    await expect(firstTop(page)).toHaveCount(0, { timeout: 2_000 });
+  }).toPass();
+  expect(heard("/store/loadout").at(-1)).toEqual({ loadout: { title: TOP_GIFTS.title.id, medallion: TOP_GIFTS.emblem.id } });
+  await expect(weekEnd(page).getByRole("heading", { name: "You go up to level 10" })).toBeVisible();
+  expect(heard("/parcels/open")).toHaveLength(3);
+});
+
 // ---- the result of the day ----
 
 /** The page at the end of today's game, whose points are counted. */
@@ -298,6 +373,22 @@ test.describe("where things may move", () => {
     await expect(weekEnd(page).getByRole("heading", { name: "You go up to level 10" })).toBeVisible({ timeout: 10_000 });
     expect(await medal.boundingBox()).toEqual(before);
     await expect(weekEnd(page).locator(".liveFilm")).toHaveCount(0);
+  });
+
+  test("on 0-0 for the first time the medal is struck and the trophy lands beside it, and all of it stays where it came to", async ({ page }) => {
+    await page.setViewportSize(COMPUTER);
+    await mockSocial(page);
+    const heard = await openFirstTop(page);
+    const scene = firstTop(page).locator(".ftPage");
+    await expect(scene).toHaveAttribute("data-is", "plays", { timeout: 10_000 });
+    const boxes = () => scene.evaluate((all) => [".ftStand", ".ftTrophy", ".ftWords h2", ".ftGifts img"].map((part) => { const { x, y, width } = all.querySelector(part)!.getBoundingClientRect(); return [x, y, width].map(Math.round); }));
+    await expect(firstTop(page).getByRole("button", { name: "Equip" })).toBeVisible({ timeout: 10_000 });
+    // By then all has landed, and the scene goes on.
+    await expect.poll(() => scene.evaluate((all) => Number(all.getAnimations({ subtree: true })[0]?.currentTime ?? 9_999))).toBeGreaterThan(3_600);
+    const before = await boxes();
+    await expect(scene).toHaveAttribute("data-is", "stands", { timeout: 10_000 });
+    expect(await boxes()).toEqual(before);
+    await expect.poll(() => heard("/parcels/open")).toHaveLength(3);
   });
 
   test("the own row goes to its new place, and stands there", async ({ page }) => {

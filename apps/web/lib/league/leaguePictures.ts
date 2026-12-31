@@ -1,5 +1,7 @@
 import { league } from "@domino-poker/shared";
 
+import type { LeagueSound } from "../audio/effectFiles";
+
 const FOLDER = "/assets/league";
 const { LEAGUE_LEVELS } = league;
 /** The numbers of the levels, the lowest first. */
@@ -21,6 +23,9 @@ export function climbTo(level: number): string {
 /** How long that takes, in milliseconds. */
 export const climbLasts = (level: number): number => (MELTED[level] === undefined ? 1_500 : 2_500);
 
+/** What is heard of it: its blows are at the moments of the film. */
+export const climbSound = (level: number): LeagueSound => (MELTED[level] === undefined ? "leagueUp" : "leagueMetal");
+
 const two = (nr: number): string => String(nr).padStart(2, "0");
 const tileOf = (level: number): string => LEAGUE_LEVELS[level - 1]!.tile;
 
@@ -34,3 +39,9 @@ export const PEDESTAL = `${FOLDER}/L20-pedestal.avif`;
 export const COLUMN = `${FOLDER}/stairs-column.avif`;
 /** What the window shows at once, whatever the player's level. */
 export const WINDOW_PICTURES: readonly string[] = [COLUMN, PEDESTAL, LEAGUE_EMBLEM];
+
+/** The first time on the highest level (`lib/league/firstTop`): the medal of it is struck, once and in 2.6 s, the marble both things stand on, the trophy, and what flies. */
+export const TOP_FILM = `${FOLDER}/L27-first-top.avif`;
+export const TOP_STAND = `${FOLDER}/L26-first-top-stand.avif`;
+export const TOP_TROPHY = `${FOLDER}/S07-league-champion.avif`;
+export const TOP_PIECES = `${FOLDER}/L25-first-top.webp`;

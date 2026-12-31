@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 
+import { soundEffects } from "../audio/soundEffects";
+import { useSceneSound } from "../audio/useSceneSound";
 import { loadClip, picturesMove } from "../live/clips";
 import { loadPicture } from "../slam/picture";
-import { climbLasts, climbTo, medalOf } from "./leaguePictures";
+import { climbLasts, climbSound, climbTo, medalOf } from "./leaguePictures";
 
 /** The window has opened by then. */
 const OPENS_MS = 350;
@@ -19,15 +21,19 @@ export interface Climb {
   readonly isTold: boolean;
   readonly onBegin: (moves: boolean) => void;
   readonly onEnd: () => void;
+  /** The film is skipped, and its sound with it. */
+  readonly hush: () => void;
 }
 
 /** Whoever `goesUp` to `level` sees its medal come out of the one before. For all others it is there at once, as where nothing may move. */
 export function useClimb(level: number, goesUp: boolean): Climb {
   const [part, setPart] = useState<"comes" | "film" | "told">(() => (!goesUp || !picturesMove() ? "told" : "comes"));
+  const sound = useSceneSound();
   const tell = (): void => setPart("told");
   useEffect(() => {
     if (part !== "comes") return undefined;
     let isOver = false;
+    soundEffects.loadSound(climbSound(level));
     const begin = (): void => {
       if (!isOver) setPart("film");
     };
@@ -44,8 +50,14 @@ export function useClimb(level: number, goesUp: boolean): Climb {
     cue: part === "film" ? { key: `level-${level}`, clip: climbTo(level), ms: climbLasts(level) } : null,
     isTold: part === "told",
     onBegin: (moves) => {
-      if (!moves) tell();
+      if (moves) sound.play(climbSound(level));
+      else tell();
     },
-    onEnd: tell
+    onEnd: () => {
+      // Whoever goes away in the middle ends it too.
+      if (document.hidden) sound.end();
+      tell();
+    },
+    hush: sound.end
   };
 }

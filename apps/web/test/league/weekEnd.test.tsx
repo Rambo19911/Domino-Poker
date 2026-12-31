@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LeagueLayer } from "../../components/league/LeagueLayer";
+import { soundEffects } from "../../lib/audio/soundEffects";
 import { getAppStrings, locales } from "../../lib/i18n";
 import { climbTo, medalOf } from "../../lib/league/leaguePictures";
 import { leagueTexts } from "../../lib/league/texts";
@@ -36,6 +37,9 @@ const server = { closed: null as Closed | null, level: 8, bestLevel: 8, parcels:
 const page = { isStill: false, missing: false };
 let visits = 0;
 const onClose = vi.fn();
+/** Every sound of a scene, and whether it was cut off. */
+const sounds: { readonly name: string; readonly signal: AbortSignal }[] = [];
+const heard = (): (readonly [string, boolean])[] => sounds.map(({ name, signal }) => [name, signal.aborted]);
 
 const pass = async (ms: number): Promise<void> => {
   for (let left = ms; left > 0; left -= 50) await act(async () => void (await vi.advanceTimersByTimeAsync(Math.min(50, left))));
@@ -63,6 +67,8 @@ beforeEach(() => {
   Object.assign(server, { closed: null, level: 8, bestLevel: 8, parcels: [], seen: [], hears: true, answers: true });
   Object.assign(page, { isStill: false, missing: false });
   stubPens();
+  sounds.length = 0;
+  vi.spyOn(soundEffects, "voice").mockImplementation((_pack, signal) => ({ load: async () => undefined, play: (name) => void sounds.push({ name, signal }) }));
   vi.mocked(drawShut).mockClear();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: page.isStill && query.includes("reduced-motion"), addEventListener: () => undefined, removeEventListener: () => undefined }));
   vi.stubGlobal("fetch", async (address: string, init?: RequestInit) => {
@@ -197,6 +203,51 @@ describe("who goes up", () => {
     expect(film(), "the metal changes: that takes longer").not.toBeNull();
     await pass(WHOLE);
     expect(words()).toContain("3 weeks at the top");
+  });
+});
+
+describe("the sound of a rise", () => {
+  const climb = async (level: number): Promise<void> => {
+    Object.assign(server, { level, bestLevel: level, closed: ended({ level: level - 1, newLevel: level, topWeeks: level === 10 ? 2 : 0 }) });
+    await look();
+  };
+
+  it.each([[2, "leagueUp"], [4, "leagueMetal"], [8, "leagueUp"], [10, "leagueMetal"]])("to level %i is %s, and begins with the film", async (level, sound) => {
+    await climb(level);
+    expect(heard()).toEqual([]);
+    await pass(600);
+    expect(film()).toBe(climbTo(level));
+    expect(heard()).toEqual([[sound, false]]);
+    await pass(WHOLE);
+    expect(heard(), "once, and to its end").toEqual([[sound, false]]);
+  });
+
+  it("goes out with a film that is skipped, or left in the middle", async () => {
+    await climb(8);
+    await pass(600);
+    await press("Skip");
+    expect(heard()).toEqual([["leagueUp", true]]);
+    cleanup();
+    await climb(8);
+    await pass(600);
+    await act(async () => hidePage(true));
+    expect(heard().at(-1)).toEqual(["leagueUp", true]);
+    hidePage(false);
+    cleanup();
+    await climb(8);
+    await pass(600);
+    cleanup();
+    expect(heard().at(-1), "the window is gone").toEqual(["leagueUp", true]);
+  });
+
+  it("is not there without the film", async () => {
+    page.isStill = true;
+    await climb(8);
+    cleanup();
+    Object.assign(page, { isStill: false, missing: true });
+    await climb(8);
+    await pass(WHOLE);
+    expect(heard()).toEqual([]);
   });
 });
 

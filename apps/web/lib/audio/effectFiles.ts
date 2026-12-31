@@ -20,6 +20,9 @@ export type SoundPlace = keyof typeof PLACE_SOUNDS;
 /** The crystal of a team grows to a level. Each is loaded alone, as that level comes near. Whose it is: `soundOf` in `lib/teams/newLevel.ts`. */
 export type CrystalSound = `crystal${1 | 5 | 10 | 11 | 12 | 15 | 20 | 21 | 22}`;
 
+/** A level of the league: the medal turns over, its metal changes, and the first time on the highest of them. Each is loaded alone, with its film. */
+export type LeagueSound = "leagueUp" | "leagueMetal" | "leagueTop";
+
 /** What is heard of a bonus of a team's crystal, by its item. Loaded with a table at which somebody wears it, and nowhere else ahead. The other bonuses are there all the time, and silent. */
 export const BONUS_SOUNDS = {
   "reward.back.frozen-crest": ["frozenCrest"],
@@ -32,7 +35,7 @@ export const BONUS_SOUNDS = {
 } as const;
 export type BonusSound = (typeof BONUS_SOUNDS)[keyof typeof BONUS_SOUNDS][number];
 
-export type EffectName = TableSound | (typeof COMMON_SOUNDS)[number] | (typeof PLACE_SOUNDS)[SoundPlace][number] | CrystalSound | BonusSound;
+export type EffectName = TableSound | (typeof COMMON_SOUNDS)[number] | (typeof PLACE_SOUNDS)[SoundPlace][number] | CrystalSound | LeagueSound | BonusSound;
 
 /** Each sound's files; one with several plays them by turns. */
 export type EffectFiles = Readonly<Record<EffectName, readonly string[]>>;
@@ -73,6 +76,9 @@ const STANDARD: EffectFiles = {
   crystal20: ["/assets/sounds/crystal_level_20.mp3"],
   crystal21: ["/assets/sounds/crystal_level_21.mp3"],
   crystal22: ["/assets/sounds/crystal_level_22.mp3"],
+  leagueUp: ["/assets/sounds/league_up.mp3"],
+  leagueMetal: ["/assets/sounds/league_metal.mp3"],
+  leagueTop: ["/assets/sounds/league_top.mp3"],
   frozenCrest: ["/assets/sounds/bonus/frozen-crest.mp3"],
   crestHologram: ["/assets/sounds/bonus/crest-hologram.mp3"],
   slamBreath: ["/assets/sounds/bonus/slam-breath.mp3"],
