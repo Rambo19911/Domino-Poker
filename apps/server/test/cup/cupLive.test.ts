@@ -44,6 +44,8 @@ class Rows {
   };
   balances = new Map(PEOPLE.map((userId) => [userId, 1_000]));
   failing = false;
+  /** Called as the balances are read: time that passes there passes between the first read of a tick and the last. */
+  onBalances = (): void => {};
   /** What was given to the cup in all; ann gave 50 000 of it. */
   donated: cup.DonationAmount | undefined;
   /** How many patrons were asked for, each time they were. */
@@ -86,7 +88,10 @@ class Rows {
       },
       rows: {
         played: async () => this.played,
-        balances: async (userIds) => new Map([...this.balances].filter(([userId]) => userIds.includes(userId))),
+        balances: async (userIds) => {
+          this.onBalances();
+          return new Map([...this.balances].filter(([userId]) => userIds.includes(userId)));
+        },
         players: async (query) => {
           fail();
           this.asked.push(query);
@@ -490,6 +495,40 @@ describe("the cup's live topics over the socket", () => {
     drain();
     expect(snapshots(ann).map((frame) => frame.topic)).toEqual(["summary"]);
     expect(snapshots(ann)[0]?.now).toBe(world.clock.now());
+  });
+
+  it("tells the clock of the sending to whoever comes back while nothing of theirs has changed, at the version they know", async () => {
+    // The phone changed its network: the server still holds the connection it had.
+    const before = await subscribed("ann", ["me", "summary"]);
+    await second();
+    for (let passed = 0; passed < 30; passed += 1) await second();
+
+    const back = await subscribed("ann", ["me", "summary"]);
+    drain();
+    expect(snapshots(back)).toEqual(snapshots(before).map((frame) => ({ ...frame, now: world.clock.now() })));
+    expect(snapshots(back).map((frame) => frame.topic).sort()).toEqual(["me", "summary"]);
+  });
+
+  it("tells the clock of the sending also when the rows took long to read", async () => {
+    const ann = await subscribed("ann", ["me"]);
+    await second();
+    rows.balances.set("ann", 5);
+    rows.onBalances = () => void world.clock.advance(4_000);
+    await second();
+    expect(snapshots(ann, "me").at(-1)).toMatchObject({ now: world.clock.now(), data: { account: { balance: 5 } } });
+  });
+
+  it("tells the clock of the sending to whoever comes after a time in which nobody followed the cup", async () => {
+    const topics = ["me", "summary", "race", "stage:0"] as const;
+    const before = await subscribed("ann", topics);
+    await second();
+    before.drop();
+    for (let passed = 0; passed < 3_600; passed += 1) await second();
+
+    const later = await subscribed("ann", topics);
+    drain();
+    expect(snapshots(later).map((frame) => frame.topic).sort()).toEqual([...topics].sort());
+    expect(snapshots(later).map((frame) => frame.now)).toEqual(topics.map(() => world.clock.now()));
   });
 
   it("reads the champions once until the last cup that is over changes", async () => {

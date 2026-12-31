@@ -23,6 +23,8 @@ import type { PlayersPage, PlayersQuery } from "./PostgresCupLiveStore.js";
  *   step, so a thousand connections that move to the next stage together do not
  *   fill the socket in one burst. Meanwhile they are sent no delta of it: the
  *   topic they are sent is the one of that moment.
+ * - What is kept of a topic whole has no clock in it: it may be sent much later,
+ *   and `now` is the clock of the sending.
  * - A connection too slow to take what is sent is closed by the gateway, to
  *   come back with `have`.
  *
@@ -88,15 +90,21 @@ interface Subscriber {
   readonly bucket: TokenBucket;
 }
 
-interface Mine {
-  /** `me` as JSON, to tell a change. */
+/** A topic to be sent whole, at version `v`: its data made into JSON once, for every connection that is sent it. */
+interface Whole {
+  readonly topic: cup.LiveTopic;
+  readonly v: number;
   readonly json: string;
-  readonly frame: string;
 }
 
 const stageTopic = (index: number): `stage:${number}` => `stage:${index}`;
 const indexOf = (topic: cup.LiveTopic): number | undefined => (topic.startsWith("stage:") ? Number(topic.slice(6)) : undefined);
 const frameOf = (message: cup.LiveServerMessage): string => JSON.stringify(message);
+/** `now`: the clock as the frame is sent, not as `json` was made. */
+const wholeFrame = ({ topic, v, json }: Whole, now: number): string => {
+  const head: Omit<cup.LiveSnapshotMessage, "data"> = { type: "CUP_SNAPSHOT", topic, v, now };
+  return `${JSON.stringify(head).slice(0, -1)},"data":${json}}`;
+};
 const requestIdOf = (frame: unknown): string | undefined => {
   const id = typeof frame === "object" && frame !== null && "requestId" in frame ? frame.requestId : undefined;
   return typeof id === "string" && id.length > 0 && id.length <= maxIdentifierLength ? id : undefined;
@@ -112,9 +120,10 @@ export class CupLive {
   private readonly subscribers = new Map<ExtensionLink, Subscriber>();
   /** Connections with a topic waiting to be sent whole, in the order they asked. */
   private readonly queue = new Set<ExtensionLink>();
-  private readonly mine = new Map<string, Mine>();
-  /** Snapshots made this tick, by topic: one frame for every connection that is sent it. */
-  private readonly snapshots = new Map<cup.SharedTopic, string>();
+  /** `me` of every account that follows it, as it was sent last. */
+  private readonly mine = new Map<string, Whole>();
+  /** The shared topics that were sent whole since the last tick. */
+  private readonly snapshots = new Map<cup.SharedTopic, Whole>();
   private champions: { readonly key: string; readonly rows: readonly ChampionFact[] } | undefined;
   private lastId: string | undefined;
   private ticking = false;
@@ -267,8 +276,9 @@ export class CupLive {
       if (this.mine.get(userId)?.json === json) {
         continue;
       }
-      const frame = frameOf({ type: "CUP_SNAPSHOT", topic: "me", v: this.v, now: facts.now, data: me });
-      this.mine.set(userId, { json, frame });
+      const whole: Whole = { topic: "me", v: this.v, json };
+      this.mine.set(userId, whole);
+      const frame = wholeFrame(whole, this.deps.clock());
       for (const [link, subscriber] of [...this.subscribers]) {
         if (link.userId === userId && subscriber.topics.has("me") && !subscriber.waiting.has("me")) {
           link.send(frame);
@@ -353,25 +363,25 @@ export class CupLive {
   private sendWhole(link: ExtensionLink, subscriber: Subscriber): boolean {
     let sent = false;
     for (const topic of [...subscriber.waiting]) {
-      const frame = topic === "me" ? this.mine.get(link.userId ?? "")?.frame : this.snapshot(topic);
-      if (frame !== undefined) {
+      const whole = topic === "me" ? this.mine.get(link.userId ?? "") : this.snapshot(topic);
+      if (whole !== undefined) {
         subscriber.waiting.delete(topic);
-        link.send(frame);
+        link.send(wholeFrame(whole, this.deps.clock()));
         sent = true;
       }
     }
     return sent;
   }
 
-  private snapshot(topic: cup.SharedTopic): string | undefined {
+  private snapshot(topic: cup.SharedTopic): Whole | undefined {
     const known = this.snapshots.get(topic);
     const now = this.published.get(topic);
     if (known !== undefined || now === undefined) {
       return known;
     }
-    const frame = frameOf({ type: "CUP_SNAPSHOT", v: now.v, now: this.deps.clock(), ...now.body });
-    this.snapshots.set(topic, frame);
-    return frame;
+    const whole: Whole = { topic, v: now.v, json: JSON.stringify(now.body.data) };
+    this.snapshots.set(topic, whole);
+    return whole;
   }
 
   // ---- the lists ----
