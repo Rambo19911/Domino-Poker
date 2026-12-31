@@ -29,6 +29,12 @@ const rows = (): readonly HTMLElement[] => within(book()).queryAllByRole("listit
 const read = (row: HTMLElement): readonly (string | null)[] => [row.querySelector("time")!.textContent, row.querySelector(".tmMove")!.textContent, row.querySelector(":scope > b")!.textContent, row.querySelector(".tmAfter")!.getAttribute("aria-label")];
 const showMore = (): HTMLElement | null => within(book()).queryByRole("button", { name: t("showMore") });
 const news = (): void => act(() => StubSocket.last.emit({ type: "SOCIAL_TEAM_CHANGED", what: "bank", applicant: null }));
+/** The first word of the server on a line that has opened again. */
+const lineIsBack = (): void => act(() => StubSocket.last.emit({ type: "SOCIAL_STATE", now: 1, online: [], unread: { letters: 0, requests: 0, team: 0, teamRequests: 0, friends: 0 } }));
+const alert = (): string | null => within(book()).queryByRole("alert")?.textContent ?? null;
+const retry = (): HTMLElement => within(book()).getByRole("button", { name: getAppStrings("en").leaderboardRetry });
+const deltas = (): readonly (string | null)[] => rows().map((row) => row.querySelector(":scope > b")!.textContent);
+const inBook = (movements: readonly Movement[]): readonly string[] => movements.map(({ delta }) => `+${delta.toLocaleString("en-GB")}`);
 
 async function openBook(history: TeamHistory | null, setup: Partial<Setup> = {}): Promise<void> {
   server.mine ??= asMember();
@@ -228,5 +234,105 @@ describe("a movement while the book is open", () => {
     expect(rows()).toHaveLength(6);
     await settle(400);
     expect(rows()).toHaveLength(6);
+  });
+});
+
+describe("a movement the line has kept from an open book", () => {
+  const all = many(40, NOW);
+  const fresh = move(NOW + 1_000, 1_000, { member: CID });
+  const older = { [`history?before=${all[29]!.at}`]: page(all.slice(30)) };
+
+  /** The bank has another sum, and the question for its newest rows gets no answer. */
+  async function missNewest(): Promise<void> {
+    server.others = { ...server.others, history: null };
+    server.mine = asMember({ bank: 6_000 });
+    news();
+    await settle(200);
+  }
+
+  it("comes by itself when the line is back, also into a book without older rows", async () => {
+    await openBook(page(all.slice(0, 5)));
+    await missNewest();
+    expect(deltas()).toEqual(inBook(all.slice(0, 5)));
+    server.others = { history: page([fresh, ...all.slice(0, 5)]) };
+    lineIsBack();
+    await settle(200);
+    expect([deltas(), alert()]).toEqual([inBook([fresh, ...all.slice(0, 5)]), null]);
+    expect(within(book()).queryByRole("button", { name: getAppStrings("en").leaderboardRetry })).toBeNull();
+  });
+
+  it("comes by itself also when the bank has the same sum as before", async () => {
+    await openBook(page(all.slice(0, 5)));
+    const back = move(NOW + 2_000, -1_000);
+    server.others = { history: page([back, fresh, ...all.slice(0, 5)]) };
+    lineIsBack();
+    await settle(200);
+    expect(deltas()).toEqual(["\u22121,000", ...inBook([fresh, ...all.slice(0, 5)])]);
+  });
+
+  it.each([["with rows", all.slice(0, 5)], ["with none yet", []]])("is said to be missing in a book %s and no older ones, and can be asked for", async (_, known) => {
+    await openBook(page(known));
+    await missNewest();
+    expect([rows().length, alert()]).toEqual([known.length, t("noConnection")]);
+    expect(book().textContent).not.toContain("Nothing has moved yet");
+    server.others = { history: page([fresh, ...known]) };
+    press(retry());
+    await settle();
+    expect([deltas(), alert(), showMore()]).toEqual([inBook([fresh, ...known]), null, null]);
+  });
+
+  it("is what is asked for again, and not the older ones", async () => {
+    await openBook(page(all.slice(0, 30), all[29]!.at));
+    await missNewest();
+    server.others = { ...older, history: page([fresh, ...all.slice(0, 29)], all[28]!.at) };
+    press(retry());
+    await settle();
+    expect([deltas(), alert()]).toEqual([inBook([fresh, ...all.slice(0, 30)]), null]);
+    press(showMore()!);
+    await settle();
+    expect([deltas(), showMore()]).toEqual([inBook([fresh, ...all]), null]);
+  });
+
+  it("is still missing when the older ones have come", async () => {
+    await openBook(page(all.slice(0, 30), all[29]!.at));
+    server.others = { ...server.others, ...older };
+    server.waits = [400];
+    press(showMore()!);
+    await missNewest();
+    await settle(400);
+    expect([rows().length, alert()]).toEqual([40, t("noConnection")]);
+    server.others = { history: page([fresh, ...all.slice(0, 29)], all[28]!.at) };
+    press(retry());
+    await settle();
+    expect([deltas(), alert()]).toEqual([inBook([fresh, ...all]), null]);
+  });
+
+  it("does not hide that the older ones have not come either", async () => {
+    await openBook(page(all.slice(0, 30), all[29]!.at));
+    press(showMore()!);
+    await settle();
+    expect(alert()).toBe(t("noConnection"));
+    server.others = { ...older, history: page([fresh, ...all.slice(0, 29)], all[28]!.at) };
+    lineIsBack();
+    await settle(200);
+    expect([rows().length, alert()]).toEqual([31, t("noConnection")]);
+    press(retry());
+    await settle();
+    expect([deltas(), alert()]).toEqual([inBook([fresh, ...all]), null]);
+  });
+
+  it("with more than a page of others begins the book anew, without a hole and without what the last one was missing", async () => {
+    await openBook(page(all.slice(0, 30), all[29]!.at));
+    press(showMore()!);
+    await settle();
+    expect(alert()).toBe(t("noConnection"));
+    const others = many(45, NOW + 45 * 60_000);
+    server.others = { history: page(others.slice(0, 30), others[29]!.at), [`history?before=${others[29]!.at}`]: page([...others.slice(30), ...all.slice(0, 15)], all[14]!.at) };
+    lineIsBack();
+    await settle(200);
+    expect([deltas(), alert()]).toEqual([inBook(others.slice(0, 30)), null]);
+    press(showMore()!);
+    await settle();
+    expect(deltas()).toEqual(inBook([...others, ...all.slice(0, 15)]));
   });
 });

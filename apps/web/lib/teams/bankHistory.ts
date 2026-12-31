@@ -4,6 +4,7 @@ import type { TeamHistory } from "@domino-poker/shared";
 import { useEffect, useState } from "react";
 
 import type { Locale } from "../i18n";
+import { useSocialNews } from "../social/useSocial";
 import { intlLocale } from "../text/translate";
 import { useReader } from "./mine";
 import { fetchTeamHistory } from "./teamsApi";
@@ -66,43 +67,59 @@ export function dayWords(at: number, now: number, locale: Locale, t: TeamTexts):
 export interface BankHistory {
   /** `null`: nothing was read yet. */
   readonly rows: readonly Movement[] | null;
-  /** The last question was not answered. What is known stays. */
+  /** The newest are missing, or the older ones that were asked for: no answer came. What is known stays. */
   readonly hasFailed: boolean;
-  /** Asks for the older ones, or once more for the first. `null`: these are all. */
+  /** Asks for the newest if those are missing, and else for the older ones. `null`: these are all. */
   readonly more: (() => void) | null;
   /** The answer to `more` is on its way. */
   readonly isBusy: boolean;
 }
 
-/** The books of the player's bank. `bank`: what is in it now; another sum has another movement, and the newest are asked for again. */
+/**
+ * The books of the player's bank. `bank`: what is in it now; another sum has another movement, and the newest are asked for
+ * again. So they are when the social line is back: what has moved meanwhile was told to nobody.
+ */
 export function useBankHistory(bank: number): BankHistory {
   const token = useReader();
   const [known, setKnown] = useState<TeamHistory | null>(null);
-  const [hasFailed, setHasFailed] = useState(false);
+  /** The newest were asked for, and did not come. */
+  const [isNewestMissing, setIsNewestMissing] = useState(false);
+  /** The `before` of the older ones that did not come. Books that have begun anew end elsewhere, and miss nothing. */
+  const [missingBefore, setMissingBefore] = useState<number | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [times, setTimes] = useState(0);
   const { rows, next } = known ?? { rows: null, next: undefined };
 
-  /** Puts a page that came to those that are known. */
-  const add = (page: TeamHistory | null, to: (books: TeamHistory | null, page: TeamHistory) => TeamHistory | null): void => {
-    setIsBusy(false);
-    setHasFailed(page === null);
-    if (page !== null) setKnown((books) => to(books, page));
-  };
+  const askNewest = (): void => setTimes((nth) => nth + 1);
+  useSocialNews(({ type }) => {
+    if (type === "SOCIAL_STATE") askNewest();
+  });
   useEffect(() => {
     if (token === null) return undefined;
     let isOver = false;
-    void fetchTeamHistory(token).then((page) => (isOver ? undefined : add(page, withNewest)));
+    void fetchTeamHistory(token).then((page) => {
+      if (isOver) return;
+      setIsBusy(false);
+      setIsNewestMissing(page === null);
+      if (page !== null) setKnown((books) => withNewest(books, page));
+    });
     return () => {
       isOver = true;
     };
   }, [token, bank, times]);
 
+  const askOlder = async (before: number): Promise<void> => {
+    const page = await fetchTeamHistory(token!, before);
+    setIsBusy(false);
+    setMissingBefore(page === null ? before : null);
+    if (page !== null) setKnown((books) => withOlder(books, before, page));
+  };
   const more = (): void => {
     if (isBusy) return;
     setIsBusy(true);
-    if (typeof next === "number") void fetchTeamHistory(token!, next).then((page) => add(page, (books, older) => withOlder(books, next, older)));
-    else setTimes((nth) => nth + 1);
+    if (isNewestMissing || typeof next !== "number") askNewest();
+    else void askOlder(next);
   };
-  return { rows, hasFailed, isBusy, more: next === null ? null : more };
+  const hasFailed = isNewestMissing || (missingBefore !== null && missingBefore === next);
+  return { rows, hasFailed, isBusy, more: next === null && !isNewestMissing ? null : more };
 }

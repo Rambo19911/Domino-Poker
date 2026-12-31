@@ -55,9 +55,9 @@ export function BankHistoryDialog({ state, t, labels, locale, playClick, onClose
   );
 }
 
-/** What stands under the last row: that there is none yet, that no answer came, or the way to the older ones. */
+/** What stands under the last row: that no answer came, that there is none yet, or the way to the older ones. */
 function BookEnd({ rows, hasFailed, isBusy, more, t, retry, onMore }: BankHistory & Pick<Words, "t"> & { readonly retry: string; readonly onMore: () => void }) {
-  if (rows?.length === 0) return <p className="tmBookEnd">{t("historyEmpty")}</p>;
+  if (rows?.length === 0 && !hasFailed) return <p className="tmBookEnd">{t("historyEmpty")}</p>;
   if (more === null || (rows === null && !hasFailed)) return null;
   return (
     <div className="tmBookEnd">
