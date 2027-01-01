@@ -9315,7 +9315,7 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
       }, 60_000);
 
       // SQLite has one writer: nobody waits for a row there.
-      it.skipIf(label.startsWith("Sqlite"))("two who sit down again while a clean-up waits for their old meeting have met", async () => {
+      if (!label.startsWith("Sqlite")) it("two who sit down again while a clean-up waits for their old meeting have met", async () => {
         await letters.meet(["ann", "bob", "cat"], NOW);
         await query("BEGIN");
         await query(`UPDATE table_meetings SET met_at = ${NOW + DAY} WHERE user_id IN ('ann', 'bob') AND other_id IN ('ann', 'bob')`);

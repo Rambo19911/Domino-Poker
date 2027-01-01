@@ -1,4 +1,4 @@
-import { STARTING_COINS, type league } from "@domino-poker/shared";
+import { league, STARTING_COINS } from "@domino-poker/shared";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 
 import { HALF, playToday, sameGame, type DayAtTheTable } from "../league/leaguePage.js";
@@ -50,7 +50,7 @@ async function mine(server: Server, who: Account): Promise<Mine> {
 
 const prizesOf = async (server: Server, who: Account): Promise<readonly number[]> => (await waiting(server, who)).flatMap(({ why, coins }) => (why.of === "leagueWeek" ? [coins] : []));
 /** An equal part for one day of five, on the first level. */
-const ONE_DAY = 1_000;
+const ONE_DAY = league.rewardOf(1, 1);
 
 describe(`the weekly league between ${live.name} and ${next.name}`, () => {
   it("pays each prize once, goes on with a game, and lets nobody fall for a week that ended without it", async () => {
@@ -105,12 +105,14 @@ describe(`the weekly league between ${live.name} and ${next.name}`, () => {
     let levels: readonly number[] = [];
     await turn(withLeague, [15, 12], async (server) => {
       const [anns, benn, cats] = [await mine(server, ann), await mine(server, ben), await mine(server, cat)];
-      for (const { closed } of [anns, benn]) expect(closed?.result).toMatchObject({ week: dayName(7), prize: { done: 1, earned: ONE_DAY } });
+      // One lucky game can be enough to go up, and a higher level has a larger prize.
+      const [annsPrize, bensPrize] = [anns, benn].map(({ closed }) => league.rewardOf(closed!.result!.level, 1)) as [number, number];
+      for (const [{ closed }, earned] of [[anns, annsPrize], [benn, bensPrize]] as const) expect(closed?.result).toMatchObject({ week: dayName(7), prize: { done: 1, earned } });
       // Not even who has played no game of it, and nobody is told of an absence.
       expect([anns, benn].map(({ closed }) => closed!.result!.outcome)).not.toContain("down");
       expect(cats).toMatchObject({ level: 4 });
       levels = [anns.level, benn.level, cats.level];
-      expect([await prizesOf(server, ann), await prizesOf(server, ben)]).toEqual([[ONE_DAY, ONE_DAY], [ONE_DAY]]);
+      expect([await prizesOf(server, ann), await prizesOf(server, ben)]).toEqual([[ONE_DAY, annsPrize], [bensPrize]]);
 
       const before = await books();
       settings.LEAGUE_MOMENT = String(momentOf(15, 13));
@@ -119,7 +121,7 @@ describe(`the weekly league between ${live.name} and ${next.name}`, () => {
       expect(await books(), "after another start").toEqual(before);
 
       for (const box of await waiting(server, ann)) if (box.why.of === "leagueWeek") await open(server, ann, box);
-      expect(await purse(server, ann)).toBe(STARTING_COINS + 2 * ONE_DAY);
+      expect(await purse(server, ann)).toBe(STARTING_COINS + ONE_DAY + annsPrize);
     });
     expect(await database.rows("SELECT week, state, absent_fall::integer FROM league_weeks ORDER BY week")).toEqual([
       { week: dayName(0), state: "closed", absent_fall: 1 },

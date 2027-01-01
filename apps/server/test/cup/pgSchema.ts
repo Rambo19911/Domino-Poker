@@ -27,6 +27,18 @@ export function untilSomebodyWaitsFor(holder: Client): Promise<void> {
   }, 20_000);
 }
 
+/** A connection that several parts of a test ask at once: each question waits for the answer before it. `pg` 9 does not put them in line any more. */
+export function oneByOne(client: Client): Client {
+  const ask = client.query.bind(client) as (...question: readonly unknown[]) => Promise<unknown>;
+  let last: Promise<unknown> = Promise.resolve();
+  client.query = ((...question: readonly unknown[]) => {
+    const answer = last.then(() => ask(...question));
+    last = answer.catch(() => undefined);
+    return answer;
+  }) as Client["query"];
+  return client;
+}
+
 let counter = 0;
 
 export async function createTestSchema(prefix: string): Promise<TestSchema> {
@@ -35,7 +47,7 @@ export async function createTestSchema(prefix: string): Promise<TestSchema> {
   }
   counter += 1;
   const name = `${prefix}_${process.pid}_${Date.now()}_${counter}`;
-  const sql = new Client({ connectionString: postgresUrl });
+  const sql = oneByOne(new Client({ connectionString: postgresUrl }));
   await sql.connect();
   await sql.query(`CREATE SCHEMA "${name}"`);
   await sql.query(`SET search_path TO "${name}"`);

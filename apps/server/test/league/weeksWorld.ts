@@ -3,7 +3,7 @@ import { Client } from "pg";
 import { expect } from "vitest";
 
 import { THIS_RELEASE } from "../../../../tests/e2e/release-before.js";
-import { postgresUrl } from "../cup/pgSchema.js";
+import { oneByOne, postgresUrl } from "../cup/pgSchema.js";
 import type { Rows } from "../wayback/database.js";
 import { startServer, type Account, type Server } from "../wayback/server.js";
 import { playToday, type DayAtTheTable, type HowToPlay } from "./leaguePage.js";
@@ -47,7 +47,7 @@ export class WeeksWorld {
     const keeper = new Client({ connectionString: postgresUrl });
     await keeper.connect();
     await keeper.query(`CREATE DATABASE ${name}`);
-    const client = new Client({ connectionString: url.toString() });
+    const client = oneByOne(new Client({ connectionString: url.toString() }));
     await client.connect();
     const settings = { CUP_MODE: "off", CLASSIC_MODE: "off", LEAGUE_MOMENT: String(MONDAY - HOUR_MS), LEAGUE_BROKEN_DAY: dayName(brokenDay), LEAGUE_REAL_DAY: dayName(realDay) };
     const release = { name: "this checkout", directory: THIS_RELEASE, preload: new URL("./movedClock.mjs", import.meta.url).href, settings };

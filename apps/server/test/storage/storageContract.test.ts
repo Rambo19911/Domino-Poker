@@ -3,6 +3,7 @@ import { describe, it } from "vitest";
 
 import { PostgresStorage } from "../../src/storage/PostgresStorage.js";
 import { SqliteStorage } from "../../src/storage/SqliteStorage.js";
+import { oneByOne } from "../cup/pgSchema.js";
 import { querySqlite } from "./querySqlite.js";
 import { runStoragePortContract } from "./storageContract.js";
 
@@ -37,7 +38,7 @@ if (postgresUrl) {
   runStoragePortContract("PostgresStorage (real DB)", async () => {
     // Izolē katru testu savā shēmā; teardown nomet to ar CASCADE (kā integ. tests).
     const schemaName = `dpc_${process.pid}_${Date.now()}_${counter++}`;
-    const admin = new Client({ connectionString: postgresUrl });
+    const admin = oneByOne(new Client({ connectionString: postgresUrl }));
     await admin.connect();
     await admin.query(`CREATE SCHEMA ${quoteIdentifier(schemaName)}`);
     await admin.query(`SET search_path TO ${quoteIdentifier(schemaName)}`);

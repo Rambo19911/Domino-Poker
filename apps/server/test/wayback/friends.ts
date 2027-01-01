@@ -52,7 +52,7 @@ export async function haveFinished(rows: Rows, who: Account, games: readonly Fin
   for (const { mode, difficulty, daysAgo } of games) {
     await rows(
       `INSERT INTO player_game_results (id, user_id, mode, difficulty, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, duration_ms)
-       SELECT $1, id, $2, $3, 1, 7, 7, 0, 0, $4, 600000 FROM users WHERE username = $5`,
+       SELECT ${mode === "mp" ? "'mp:' || $1 || ':' || id" : "'sp:' || $1"}, id, $2, $3, 1, 7, 7, 0, 0, $4, 600000 FROM users WHERE username = $5`,
       [randomUUID(), mode, difficulty, Date.now() - daysAgo * DAY_MS, who.name]
     );
   }

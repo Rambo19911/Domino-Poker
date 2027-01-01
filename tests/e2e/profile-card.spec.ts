@@ -525,10 +525,9 @@ test.describe("on the real server", () => {
 
   const opener = (page: Page, name: string): Locator => page.getByRole("button", { name: `Profile of ${name}`, exact: true }).filter({ visible: true }).first();
 
-  /** The league on that card: an account reads her level and rating, and of him the level alone. A guest reads neither. */
+  /** The league on that card: everybody, a guest too, reads her level and rating, and of him the level alone. */
   async function seeLeague(page: Page, one: Account): Promise<void> {
     const place = page.locator(".playerCardDialog").getByRole("group", { name: "Weekly League" });
-    if (await page.evaluate(() => localStorage.getItem("domino-poker-auth-token") === null)) return expect(place).toHaveCount(0);
     await expect(place).toContainText("Level 2", { timeout: 2_000 });
     await expect(place).toContainText("Best 5");
     await expect(place.getByRole("img", { name: "Rating over the last weeks: from 1,020 to 1,034" })).toHaveCount(one === marta ? 1 : 0);
