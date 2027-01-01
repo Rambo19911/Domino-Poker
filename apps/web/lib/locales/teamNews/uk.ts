@@ -56,7 +56,6 @@ export const uk = {
   },
   disbandingOff: "Команда «{team}» залишається",
   noticesSwitch: "Сповіщення про команди й повідомлення",
-  noticesSwitchFirst: "Сповіщення про команди",
   eyeButton: "Відкрити кістку",
   eyePick: "Оберіть кістку іншого гравця",
   eyeBack: "Відкрити кістку {nth} гравця {name}",

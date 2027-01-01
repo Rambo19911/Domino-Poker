@@ -46,7 +46,6 @@ export const et = {
   },
   disbandingOff: "Tiim {team} jääb alles",
   noticesSwitch: "Tiimide ja sõnumite teavitused",
-  noticesSwitchFirst: "Tiimide teavitused",
   eyeButton: "Ava kivi",
   eyePick: "Vali teise mängija kivi",
   eyeBack: "Ava mängija {name} {nth}. kivi",

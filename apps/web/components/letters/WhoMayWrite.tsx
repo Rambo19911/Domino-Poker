@@ -28,7 +28,7 @@ export function WhoMayWrite({ token, from, t, ways: { words, playClick }, onRule
   return (
     <div className="ltWho">
       <h3 id={id}>{t("whoMayWrite")}</h3>
-      <IconButton label={words("rulesFirst")} title={words("rulesFirst")} onClick={onRules}>
+      <IconButton label={words("rules")} title={words("rules")} onClick={onRules}>
         <HelpIcon />
       </IconButton>
       <div role="radiogroup" aria-labelledby={id}>

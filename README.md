@@ -41,6 +41,8 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   against an authoritative server with per-turn timers, auto-reconnect, and lobby chat.
 - 👥 **Friends.** See which friends are online and in which game, sit down at their table with one
   press, and invite others with a link that leads straight to a seat, no account needed.
+- ✉️ **Letters.** Write to a friend, to a member of your team or to a player you have just met at a table,
+  and read the answer in your own language with one press.
 - 🛡️ **Teams.** Up to ten players with a crest, a bank of coins and a chat of their own. The crystal they grow together
   pays coins into the bank for every day they play, and each of its last ten levels opens a bonus that the store does not
   sell. Create a team, or join one from the list or by its leader's link.
@@ -114,7 +116,7 @@ but the bidding, scoring, and special-tile rules here are their own thing.
   record. A tap on any player's picture opens their card with their team, their level in the Weekly League, their rating and up to twelve trophies. The [leaderboard](#the-leaderboard) ranks players by their wins, players by how few points they lose through mistakes, and teams. A personal statistics panel breaks
   down your bidding accuracy and finishing positions. Of multiplayer, the statistics and the table of wins count only games of four registered players.
 - 🗣️ **Play in 21 languages.** A new player is met in the browser's language; the full UI is localized, and every chat, in the lobby, at
-  the tables and in a team, can be **translated live** so players understand each other.
+  the tables and in a team, and every letter can be **translated live** so players understand each other.
 - 📰 **What's new.** The scroll in the lobby's top bar lists the versions with their dates;
   open one to read what it brought, in your language. A dot on the scroll marks something unread, on every device of an account.
 - ⏳ **Updates that wait for you.** A new version goes live when nobody is playing. If games
@@ -140,7 +142,7 @@ Both Domino Poker modes share **one rules engine**, so the game plays identicall
 
 ### Friends
 
-**Friends** in the lobby opens the list: up to 100 friends for each registered player.
+**Friends and letters** in the lobby opens the list: up to 100 friends for each registered player.
 
 - **Make friends.** Ask a player by the exact name, or with **Add friend** on their card. A guest who
   presses it in the lobby creates the account there. You can remove or block somebody; nobody is told of a block.
@@ -155,6 +157,24 @@ Both Domino Poker modes share **one rules engine**, so the game plays identicall
   5 finished games on 3 different days, one of them online or in the [Weekly League](#the-weekly-league), 10,000 more for the friend and 25,000 for you
   (for up to 10 friends in 30 days). 3, 10 and 25 invited friends who play bring a title, a frame and
   a trophy that coins can't buy.
+
+### Letters
+
+**Friends and letters** has a second tab, **Letters**, for registered players: your talks, and the players you sat with at a
+table today.
+
+- **Write** from that tab, from a friend's row, or with **Message** on a player's card, at a table too. A letter has up to
+  500 characters. What you have begun to write is kept when the card closes because it is your turn.
+- **To whom.** Friends, members of your team, and players you sat with at a table in the last 24 hours. The first letter to
+  a player you only met at a table is a request: you can write to each other once it is accepted. You can send up to
+  10 requests a day.
+- **Who may write to you** is your choice: all of these players, friends only, or nobody.
+- **News.** A short notice over any screen says who has written, and a dot in the lobby stays until the letter is read. A
+  switch in the settings turns the notices off.
+- **Translation.** One press shows a letter in your language; its words are sent to Google for that.
+- **Block or report.** The menu of a talk does both. The administrator reads letters only when a talk is reported, and then
+  only its last 20.
+- **Letters are cleared** after 90 days.
 
 ### Teams
 
@@ -481,7 +501,7 @@ Click a picture to see it in full size.
 | | Screenshots |
 | --- | --- |
 | **Domino Poker** | <a href="Screenshots/gameplay-bidding.png"><img src="Screenshots/gameplay-bidding.png" alt="Single-player table: choosing how many tricks to bid" title="Single-player table: choosing how many tricks to bid" width="150"></a> <a href="Screenshots/gameplay-trick.png"><img src="Screenshots/gameplay-trick.png" alt="Single-player table mid-trick: the number to follow, and the tiles that may be played lit" title="Single-player table mid-trick: the number to follow, and the tiles that may be played lit" width="150"></a> <a href="Screenshots/multiplayer-lobby.png"><img src="Screenshots/multiplayer-lobby.png" alt="Multiplayer lobby with public/private rooms and online chat" title="Multiplayer lobby with public/private rooms and online chat" width="150"></a> <a href="Screenshots/boss-arena.png"><img src="Screenshots/boss-arena.png" alt="Boss Arena: the Architect, the Warden and the Raider, and the two weekly challenges" title="Boss Arena: the Architect, the Warden and the Raider, and the two weekly challenges" width="150"></a> <a href="Screenshots/table-gifts.png"><img src="Screenshots/table-gifts.png" alt="Online table with gifts beside the players, and the window for choosing one" title="Online table with gifts beside the players, and the window for choosing one" width="150"></a> |
-| **Friends** | <a href="Screenshots/friends.png"><img src="Screenshots/friends.png" alt="Friends: who is online and at which table, the player's own link, and the coins and rewards for inviting" title="Friends: who is online and at which table, the player's own link, and the coins and rewards for inviting" width="150"></a> |
+| **Friends and letters** | <a href="Screenshots/friends.png"><img src="Screenshots/friends.png" alt="Friends: who is online and at which table, the player's own link, and the coins and rewards for inviting" title="Friends: who is online and at which table, the player's own link, and the coins and rewards for inviting" width="150"></a> <a href="Screenshots/letters.png"><img src="Screenshots/letters.png" alt="Letters: the talks and who was met at a table today on the left, a talk with one letter translated on the right" title="Letters: the talks and who was met at a table today on the left, a talk with one letter translated on the right" width="150"></a> |
 | **Teams** | <a href="Screenshots/teams.png"><img src="Screenshots/teams.png" alt="The hall of a team: the bank, a request and ten members with what each has invested on the left, the crystal on black marble with its ten bonuses round it, seven of them open, and the team chat on the right" title="The hall of a team: the bank, a request and ten members with what each has invested on the left, the crystal on black marble with its ten bonuses round it, seven of them open, and the team chat on the right" width="150"></a> <a href="Screenshots/teams-founding.png"><img src="Screenshots/teams-founding.png" alt="A team has just been created: its crest stands on the marble in its own light, with the name of the team under it" title="A team has just been created: its crest stands on the marble in its own light, with the name of the team under it" width="150"></a> <a href="Screenshots/crystal-cave-table.png"><img src="Screenshots/crystal-cave-table.png" alt="A table in Crystal Cave with other bonuses of a team: the crest in light over the middle, tiles of black crystal, two living frames and nameplates, and a tile opened with Crystal Eye" title="A table in Crystal Cave with other bonuses of a team: the crest in light over the middle, tiles of black crystal, two living frames and nameplates, and a tile opened with Crystal Eye" width="150"></a> <a href="Screenshots/crystal-cave-lobby.png"><img src="Screenshots/crystal-cave-lobby.png" alt="Main menu in the look Crystal Cave, the bonus of level 29" title="Main menu in the look Crystal Cave, the bonus of level 29" width="150"></a> |
 | **Weekly Challenge** | <a href="Screenshots/weekly-challenge-lobby.png"><img src="Screenshots/weekly-challenge-lobby.png" alt="Main menu wheel with the Daily Pyramid, the Weekly Challenge, Boss Arena, Classic Domino and All Fives around it, and the countdown to the next Challenge" title="Main menu wheel with the Daily Pyramid, the Weekly Challenge, Boss Arena, Classic Domino and All Fives around it, and the countdown to the next Challenge" width="150"></a> <a href="Screenshots/weekly-challenge-arena.png"><img src="Screenshots/weekly-challenge-arena.png" alt="Weekly Challenge lobby: next start, prize pool, patrons, path to the final and last week's finalists" title="Weekly Challenge lobby: next start, prize pool, patrons, path to the final and last week's finalists" width="150"></a> <a href="Screenshots/weekly-challenge-bracket.png"><img src="Screenshots/weekly-challenge-bracket.png" alt="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" title="Weekly Challenge bracket: every table with its players, and the threads to the tables they went on to" width="150"></a> <a href="Screenshots/weekly-challenge-table.png"><img src="Screenshots/weekly-challenge-table.png" alt="Weekly Challenge table mid-trick: under the points the round, the tables of the stage and the three who play best, then the table chat, and the autopilot mark on an absent player" title="Weekly Challenge table mid-trick: under the points the round, the tables of the stage and the three who play best, then the table chat, and the autopilot mark on an absent player" width="150"></a> <a href="Screenshots/weekly-challenge-final.png"><img src="Screenshots/weekly-challenge-final.png" alt="Final table result with the four prizes and the countdown back to the Challenge Lobby" title="Final table result with the four prizes and the countdown back to the Challenge Lobby" width="150"></a> |
 | **Weekly League** | <a href="Screenshots/league.png"><img src="Screenshots/league.png" alt="The window of the Weekly League: the ten levels as stairs, the player's week with its points and prize, and the table of the group" title="The window of the Weekly League: the ten levels as stairs, the player's week with its points and prize, and the table of the group" width="150"></a> <a href="Screenshots/league-table.png"><img src="Screenshots/league-table.png" alt="A table of the Weekly League against three bots: under the points a panel with the round, how many of the group have played today and the first three of the week" title="A table of the Weekly League against three bots: under the points a panel with the round, how many of the group have played today and the first three of the week" width="150"></a> |
@@ -492,7 +512,7 @@ Click a picture to see it in full size.
 | **Domino Tree** | <a href="Screenshots/domino-tree.png"><img src="Screenshots/domino-tree.png" alt="Domino Tree in the Daily Rewards window: a Coin Tree with three fruits to collect, and the five steps with their prices" title="Domino Tree in the Daily Rewards window: a Coin Tree with three fruits to collect, and the five steps with their prices" width="150"></a> |
 | **Puzzles of the day** | <a href="Screenshots/daily-puzzles.png"><img src="Screenshots/daily-puzzles.png" alt="A puzzle of the day, answered: a column over each tile as high as the points it brings, the best tile lit, and why the chosen one was worse" title="A puzzle of the day, answered: a column over each tile as high as the points it brings, the best tile lit, and why the chosen one was worse" width="150"></a> |
 | **The four seasons** | <a href="Screenshots/season-winter-lobby.png"><img src="Screenshots/season-winter-lobby.png" alt="Main menu in the winter look: a frozen lake at night, snowy pines and falling snow" title="Main menu in the winter look: a frozen lake at night, snowy pines and falling snow" width="150"></a> <a href="Screenshots/season-spring-table.png"><img src="Screenshots/season-spring-table.png" alt="Single-player table in the spring look: cherry blossom and petals on dark wood" title="Single-player table in the spring look: cherry blossom and petals on dark wood" width="150"></a> <a href="Screenshots/season-summer-table.png"><img src="Screenshots/season-summer-table.png" alt="Single-player table in the summer look: ferns, daisies and ears of wheat on green planks" title="Single-player table in the summer look: ferns, daisies and ears of wheat on green planks" width="150"></a> <a href="Screenshots/season-autumn-table.png"><img src="Screenshots/season-autumn-table.png" alt="Single-player table in the autumn look: red leaves, acorns and berries on brown wood" title="Single-player table in the autumn look: red leaves, acorns and berries on brown wood" width="150"></a> |
-| **Profile, store and rules** | <a href="Screenshots/profile-avatars.png"><img src="Screenshots/profile-avatars.png" alt="Player profile with avatar picker" title="Player profile with avatar picker" width="84"></a> <a href="Screenshots/player-card.png"><img src="Screenshots/player-card.png" alt="Player card: banner, frame, title, team, twelve trophies, results, level in the league and rating, and the button that shares the player's link" title="Player card: banner, frame, title, team, twelve trophies, results, level in the league and rating, and the button that shares the player's link" width="84"></a> <a href="Screenshots/match-analyst.png"><img src="Screenshots/match-analyst.png" alt="Match Analyst: points lost in a finished game, round by round, with the costliest moment" title="Match Analyst" width="84"></a> <a href="Screenshots/leaderboard.png"><img src="Screenshots/leaderboard.png" alt="Global leaderboard ranked by win rate" title="Global leaderboard ranked by win rate" width="84"></a> <a href="Screenshots/leaderboard-analyst.png"><img src="Screenshots/leaderboard-analyst.png" alt="Leaderboard, tab Analyst: the week's players by the points they lose in a round, with the three winners of last week" title="Leaderboard, tab Analyst: the week's players by the points they lose in a round, with the three winners of last week" width="84"></a> <a href="Screenshots/leaderboard-teams.png"><img src="Screenshots/leaderboard-teams.png" alt="Leaderboard, tab Teams: teams by rating, with a laurel on the crests of the first three of Monday" title="Leaderboard, tab Teams: teams by rating, with a laurel on the crests of the first three of Monday" width="84"></a> <a href="Screenshots/statistics.png"><img src="Screenshots/statistics.png" alt="Personal statistics: bid accuracy and placement" title="Personal statistics: bid accuracy and placement" width="84"></a> <a href="Screenshots/store-themes.png"><img src="Screenshots/store-themes.png" alt="In-game store, Table tab: animated themes to unlock for coins, and the chosen one previewed" title="In-game store, Table tab: animated themes to unlock for coins, and the chosen one previewed" width="150"></a> <a href="Screenshots/store-tiles.png"><img src="Screenshots/store-tiles.png" alt="In-game store, Tiles tab: the Vault, materials from walnut to forged gold, and tile backs" title="In-game store, Tiles tab: the Vault, materials from walnut to forged gold, and tile backs" width="150"></a> <a href="Screenshots/store-frames.png"><img src="Screenshots/store-frames.png" alt="In-game store, Identity tab: avatar frames, with the chosen one shown on the player's own picture" title="In-game store, Identity tab: avatar frames, with the chosen one shown on the player's own picture" width="150"></a> <a href="Screenshots/store-club.png"><img src="Screenshots/store-club.png" alt="In-game store, Club tab: the winter collection" title="In-game store, Club tab: the winter collection" width="150"></a> <a href="Screenshots/settings.png"><img src="Screenshots/settings.png" alt="Settings: difficulty, audio, what is shown at the table, and the notices about teams" title="Settings: difficulty, audio, what is shown at the table, and the notices about teams" width="84"></a> <a href="Screenshots/rules-multiplayer.png"><img src="Screenshots/rules-multiplayer.png" alt="Multiplayer game rules dialog" title="Multiplayer game rules dialog" width="84"></a> <a href="Screenshots/rules-singleplayer.png"><img src="Screenshots/rules-singleplayer.png" alt="Single-player quick rules reference" title="Single-player quick rules reference" width="84"></a> |
+| **Profile, store and rules** | <a href="Screenshots/profile-avatars.png"><img src="Screenshots/profile-avatars.png" alt="Player profile with avatar picker" title="Player profile with avatar picker" width="84"></a> <a href="Screenshots/player-card.png"><img src="Screenshots/player-card.png" alt="Player card: banner, frame, title, team, twelve trophies, results, level in the league and rating, and the button that shares the player's link" title="Player card: banner, frame, title, team, twelve trophies, results, level in the league and rating, and the button that shares the player's link" width="84"></a> <a href="Screenshots/match-analyst.png"><img src="Screenshots/match-analyst.png" alt="Match Analyst: points lost in a finished game, round by round, with the costliest moment" title="Match Analyst" width="84"></a> <a href="Screenshots/leaderboard.png"><img src="Screenshots/leaderboard.png" alt="Global leaderboard ranked by win rate" title="Global leaderboard ranked by win rate" width="84"></a> <a href="Screenshots/leaderboard-analyst.png"><img src="Screenshots/leaderboard-analyst.png" alt="Leaderboard, tab Analyst: the week's players by the points they lose in a round, with the three winners of last week" title="Leaderboard, tab Analyst: the week's players by the points they lose in a round, with the three winners of last week" width="84"></a> <a href="Screenshots/leaderboard-teams.png"><img src="Screenshots/leaderboard-teams.png" alt="Leaderboard, tab Teams: teams by rating, with a laurel on the crests of the first three of Monday" title="Leaderboard, tab Teams: teams by rating, with a laurel on the crests of the first three of Monday" width="84"></a> <a href="Screenshots/statistics.png"><img src="Screenshots/statistics.png" alt="Personal statistics: bid accuracy and placement" title="Personal statistics: bid accuracy and placement" width="84"></a> <a href="Screenshots/store-themes.png"><img src="Screenshots/store-themes.png" alt="In-game store, Table tab: animated themes to unlock for coins, and the chosen one previewed" title="In-game store, Table tab: animated themes to unlock for coins, and the chosen one previewed" width="150"></a> <a href="Screenshots/store-tiles.png"><img src="Screenshots/store-tiles.png" alt="In-game store, Tiles tab: the Vault, materials from walnut to forged gold, and tile backs" title="In-game store, Tiles tab: the Vault, materials from walnut to forged gold, and tile backs" width="150"></a> <a href="Screenshots/store-frames.png"><img src="Screenshots/store-frames.png" alt="In-game store, Identity tab: avatar frames, with the chosen one shown on the player's own picture" title="In-game store, Identity tab: avatar frames, with the chosen one shown on the player's own picture" width="150"></a> <a href="Screenshots/store-club.png"><img src="Screenshots/store-club.png" alt="In-game store, Club tab: the winter collection" title="In-game store, Club tab: the winter collection" width="150"></a> <a href="Screenshots/settings.png"><img src="Screenshots/settings.png" alt="Settings: difficulty, audio, what is shown at the table, and the notices about teams and letters" title="Settings: difficulty, audio, what is shown at the table, and the notices about teams and letters" width="84"></a> <a href="Screenshots/rules-multiplayer.png"><img src="Screenshots/rules-multiplayer.png" alt="Multiplayer game rules dialog" title="Multiplayer game rules dialog" width="84"></a> <a href="Screenshots/rules-singleplayer.png"><img src="Screenshots/rules-singleplayer.png" alt="Single-player quick rules reference" title="Single-player quick rules reference" width="84"></a> |
 
 ## Requirements
 
@@ -551,7 +571,7 @@ local play; the rest switches on optional features.
 | `CONTACT_EMAIL` | no | `ADMIN_EMAIL` | Contact form recipient |
 | `ADMIN_PASSWORD_HASH`, `ADMIN_EMAIL` | for admin | – | Enable the admin portal (together with email) |
 | `ADMIN_WEB_ORIGIN` | no | `http://localhost:3001` | Allowed admin origin |
-| `TRANSLATE_ENABLED`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | for translation | `off` | Live chat translation (Google Cloud Translation) |
+| `TRANSLATE_ENABLED`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` | for translation | `off` | Live translation of chats and letters (Google Cloud Translation) |
 | `TRANSLATE_LOCATION`, `TRANSLATE_DAILY_CHAR_LIMIT`, `TRANSLATE_MONTHLY_CHAR_LIMIT`, `TRANSLATE_RATE_LIMIT_PER_MINUTE`, `TRANSLATE_CACHE_MAX_ENTRIES` | no | `global`, `16000`, `500000`, `30`, `1000` | Translation limits |
 | `MP_ACTION_LOG`, `MP_ACTION_LOG_DIR` | no | `off`, `logs` | Debug log of multiplayer actions |
 | `UPDATE_DIR` | no | – | Folder shared with the updater; without it the update service sleeps (set by `deploy/release/setup.sh`) |
@@ -735,7 +755,7 @@ npm run test:postgres --workspace apps/server
 The tests create and drop their own schemas inside that database and verify PostgreSQL storage
 round-trips, atomic coin/player-stat increments, durable reconnect sessions, room ownership
 leases, and the PostgreSQL LISTEN/NOTIFY-backed fanout bus used between server instances. They also cover
-the parts with tables of their own: friends, teams, gifts, daily rewards, puzzles, the store, profiles, game reviews, visits, moderation,
+the parts with tables of their own: friends, letters, teams, gifts, daily rewards, puzzles, the store, profiles, game reviews, visits, moderation,
 the Weekly League, the Weekly Challenge and the rooms of Classic Domino.
 Without `TEST_POSTGRES_DATABASE_URL`, the integration specs are skipped by the normal suite.
 
@@ -761,10 +781,10 @@ a fresh lockfile-based state.
 
 ```text
 apps/web         Next.js web app: single-player game, multiplayer lobby/table UI, auth/profile,
-                 coins, store, friends, teams, Weekly League, Weekly Challenge, Classic Domino, All Fives, Daily Pyramid,
+                 coins, store, friends, letters, teams, Weekly League, Weekly Challenge, Classic Domino, All Fives, Daily Pyramid,
                  Daily Wheel, Domino Tree, puzzles of the day, 21-language UI, PWA
 apps/server      Authoritative server (gateway, rooms, timers, storage, chat, auth, wallet,
-                 stats, friends, teams, daily/weekly tasks, store, boss tickets, slots, Weekly League, Weekly Challenge,
+                 stats, friends, letters, teams, daily/weekly tasks, store, boss tickets, slots, Weekly League, Weekly Challenge,
                  Classic Domino, All Fives, Daily Pyramid, Daily Wheel, Domino Tree, puzzles of the day)
 apps/admin       Separate internal "Game Manager" portal (players, moderation, analytics, updates)
 packages/core    Pure TypeScript rules, scoring, state, AI — incl. the `multiplayer/` zone,
@@ -815,7 +835,7 @@ single-player rules. Highlights:
   empty seats with bots, and start. Rooms have a 1-hour TTL.
 - **Real-time WebSocket protocol**: a small typed protocol (`packages/shared`) with a strict
   validate-then-route pipeline, HELLO handshake, protocol-version check, and heartbeat. Signed-in
-  pages keep a second, small connection (`/ws/social`) for news of friends and of their team.
+  pages keep a second, small connection (`/ws/social`) for news of friends, of their team and of letters.
 - **Server-driven turn timers**: each turn has a countdown (default 10s, configurable). If a
   player doesn't act in time, the server auto-plays a legal move so the game never stalls.
 - **Reconnect & resilience**: the client auto-reconnects with backoff; the server keeps a
@@ -854,7 +874,7 @@ is deterministic and reproducible from the match seed — the shuffle "feel" is 
 
 - **Next.js App Router 16** + **React 19** for the web client, served as an installable **PWA**.
 - **Node.js** authoritative server using the **`ws`** library, built-in **`node:sqlite`**,
-  optional **PostgreSQL** via `pg`, and optional **Google Cloud Translation** for lobby chat.
+  optional **PostgreSQL** via `pg`, and optional **Google Cloud Translation** for chats and letters.
 - **TypeScript** across the web app, server, rules engine, AI bot, and tools.
 - **Web Worker** to run the single-player ISMCTS bot off the main thread.
 - **npm workspaces** for the monorepo.
@@ -907,7 +927,7 @@ single-player rewards, paid multiplayer rooms with 70/30 pot split); an in-game 
 tile materials, engravings and backs, avatar frames, titles, nameplates, banners, emblems, slams,
 victory animations, sound packs, stickers, six animated themes and the advisor in five levels; daily and weekly tasks; in-game hints; Domino Slots; deep
 per-player statistics; the Boss Arena; player cards with trophies; reactions, stickers and gifts;
-friends, calls to a table and invitations by link; teams with a crest, a bank, a crystal with ten bonuses, and a chat; seasonal collections, each with a look of its own; an analysis of every bid and tile of finished games; a 21-language UI; email-based password reset; an internal
+friends, calls to a table and invitations by link; letters between players; teams with a crest, a bank, a crystal with ten bonuses, and a chat; seasonal collections, each with a look of its own; an analysis of every bid and tile of finished games; a 21-language UI; email-based password reset; an internal
 admin/moderation portal; an installable PWA with a responsive desktop/mobile UI.
 
 **Weekly Challenge**: a weekly live knockout tournament with
@@ -996,4 +1016,4 @@ Key design rules (please preserve these when contributing):
 
 This project is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- readme-sync: ea89725c -->
+<!-- readme-sync: 09136dbd -->

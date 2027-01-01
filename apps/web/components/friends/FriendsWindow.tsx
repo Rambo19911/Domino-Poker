@@ -106,7 +106,7 @@ function Friends({ audio, labels, locale, token, ownAvatar, askedBefore = null, 
         <Dialog ariaLabelledBy="friends-title" className="friendsDialog" onEscape={press(onClose)}>
           <header className="friendsHead">
             <Title parts={parts} words={words} />
-            <IconButton label={words("rulesFirst")} onClick={showRules}>
+            <IconButton label={words("rules")} onClick={showRules}>
               <HelpIcon />
             </IconButton>
             <IconButton label={labels.close} onClick={press(onClose)}>
@@ -147,7 +147,7 @@ function Friends({ audio, labels, locale, token, ownAvatar, askedBefore = null, 
 function Title({ parts, words }: { readonly parts: ReturnType<typeof useParts>["parts"]; readonly words: FriendTexts }) {
   return (
     <>
-      <h2 id="friends-title" className={parts ? "srOnly" : undefined}>{words("titleFirst")}</h2>
+      <h2 id="friends-title" className={parts ? "srOnly" : undefined}>{words("title")}</h2>
       {parts && <FriendsTabs selected={parts.tab} words={words} t={parts.t} onSelect={parts.choose} />}
     </>
   );

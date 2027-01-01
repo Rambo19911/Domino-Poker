@@ -14,7 +14,7 @@ export const hu = {
   },
   wheelNone: "Játssz egy pörgetésért",
   wheelDone: "Mára elfogytak a pörgetések",
-  wheelRule: "Fejezz be egy játszmát, akár nyersz, akár veszítesz, és kapsz egy ingyenes pörgetést. Naponta legfeljebb {spins} jár. A nyerőgép és a gyakorlópiramisok nem számítanak.",
+  wheelRule: "Fejezz be egy játszmát, akár nyersz, akár veszítesz, és kapsz egy ingyenes pörgetést. Naponta legfeljebb {spins} jár. A nyerőgép, a gyakorlópiramisok és a fejtörők nem számítanak.",
   wheelSpin: "Pörgetés",
   wheelSkip: "Átugrás",
   wheelPlay: "Játék indítása",

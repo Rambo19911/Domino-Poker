@@ -43,8 +43,6 @@ const NARROW = {
   apply: 11, nameSign: 40, nameTwoAlphabets: 34, tagSign: 15, notAllowed: 16, rulesTableCosts: 12, rulesTableDays: 20, rulesTablePays: 22
 } as const satisfies Partial<Record<TeamKey, number>>;
 
-const NEWS_PAIR = ["noticesSwitchFirst", "noticesSwitch"] as const satisfies readonly [NewsKey, NewsKey];
-
 /** The words of each kind of line in the team's chat; what a person wrote needs none. */
 const LINE_WORDS = {
   text: [], unknown: [],
@@ -152,10 +150,6 @@ describe.each(CODES)("the words of teams: %s", (code) => {
 
   it("parts the large titles of the presentation in two", () => {
     for (const key of ["showCrest", "showBank", "showCrystal", "showBonuses", "showRank"] as const) expect(messages[key].split("|").map((part) => part.trim() !== ""), key).toEqual([true, true]);
-  });
-
-  it("says something else where more is still to come", () => {
-    expect(teamNewsMessagesOf(code)[NEWS_PAIR[0]]).not.toBe(teamNewsMessagesOf(code)[NEWS_PAIR[1]]);
   });
 
   it("tells of the crystal in the same words in the chat and in the notice over the game", () => {

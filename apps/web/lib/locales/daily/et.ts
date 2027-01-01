@@ -14,7 +14,7 @@ export const et = {
   },
   wheelNone: "Mängi, et saada keerutus",
   wheelDone: "Kõik tänased keerutused kasutatud",
-  wheelRule: "Mängi mäng lõpuni, ükskõik kas võidad või kaotad, ja saad tasuta keerutuse. Kuni {spins} päevas. Slotid ja harjutuspüramiidid arvesse ei lähe.",
+  wheelRule: "Mängi mäng lõpuni, ükskõik kas võidad või kaotad, ja saad tasuta keerutuse. Kuni {spins} päevas. Slotid, harjutuspüramiidid ja mõistatused arvesse ei lähe.",
   wheelSpin: "Keeruta",
   wheelSkip: "Jäta vahele",
   wheelPlay: "Mängi üks mäng",

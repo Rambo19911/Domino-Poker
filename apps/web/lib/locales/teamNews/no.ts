@@ -46,7 +46,6 @@ export const no = {
   },
   disbandingOff: "{team} består",
   noticesSwitch: "Varsler om lag og meldinger",
-  noticesSwitchFirst: "Varsler om lag",
   eyeButton: "Avslør en brikke",
   eyePick: "Velg en brikke hos en annen spiller",
   eyeBack: "Avslør brikke {nth} hos {name}",

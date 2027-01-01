@@ -14,7 +14,7 @@ export const fr = {
   },
   wheelNone: "Jouez pour obtenir un tour",
   wheelDone: "Tous les tours sont utilisés aujourd'hui",
-  wheelRule: "Terminez une partie, gagnée ou perdue, et obtenez un tour gratuit. Jusqu'à {spins} par jour. Les machines à sous et les pyramides d'entraînement ne comptent pas.",
+  wheelRule: "Terminez une partie, gagnée ou perdue, et obtenez un tour gratuit. Jusqu'à {spins} par jour. Les machines à sous, les pyramides d'entraînement et les énigmes ne comptent pas.",
   wheelSpin: "Tourner",
   wheelSkip: "Passer",
   wheelPlay: "Jouer une partie",

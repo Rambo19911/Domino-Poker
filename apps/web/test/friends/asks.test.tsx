@@ -414,8 +414,7 @@ describe("what can be done about a friend", () => {
     await open({ tells: [state(here("Anna"))] });
     choose("Anna", "Block");
     const asks = question("Block Anna?");
-    expect(asks.textContent).toContain("You will not be friends, and neither of you can add the other.");
-    expect(asks.textContent).not.toMatch(/letter/iu);
+    expect(asks.textContent).toContain("You will not be friends, and neither of you can write a letter to the other.");
     expect(server.sent).toEqual([]);
     server.lists = null;
     fireEvent.click(within(asks).getByRole("button", { name: "Block" }));
@@ -495,9 +494,14 @@ describe("what can be done about a friend", () => {
 
   it("goes away with a press beside it, with Tab, and as the list moves, and the keyboard is on its button again", async () => {
     await open();
+    const scrollAway = (): void => {
+      const button = more("Anna").parentElement!;
+      button.getBoundingClientRect = () => new DOMRect(0, -40, 34, 34);
+      fireEvent.scroll(rowsBox());
+    };
     const leave: readonly (readonly [() => unknown, HTMLElement | null])[] = [
       [() => press("Tab"), more("Anna")],
-      [() => fireEvent.scroll(rowsBox()), more("Anna")],
+      [scrollAway, more("Anna")],
       // The press itself says where the focus goes.
       [() => fireEvent.pointerDown(field()), null]
     ];

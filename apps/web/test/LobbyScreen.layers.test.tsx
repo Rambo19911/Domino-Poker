@@ -520,7 +520,9 @@ describe("the way to one's friends", () => {
 
   it("is there for a guest, who is asked to register and told why", async () => {
     await open({ status: "anonymous" });
-    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    expect(shown()).toEqual(both("Friends and letters", "no number", "no dot"));
+    // Under a phone's plate there is one row for a name.
+    expect([buttons()[0]!.title, buttons()[1]!.textContent]).toEqual(["Friends and letters", "Friends"]);
     for (const button of buttons()) {
       click(button);
       expect(shownLayers()).toEqual(["auth"]);
@@ -542,21 +544,21 @@ describe("the way to one's friends", () => {
     tell(state([online(ANNA)]));
     const call = { type: "SOCIAL_CALL", player: { u: ANNA, name: "Anna", avatar: "avatar-01" }, code: "ABCD2345" };
     tell(call);
-    expect(shown()).toEqual(both("Friends, Anna calls you to a table, 1 online", "1", "a dot"));
+    expect(shown()).toEqual(both("Friends and letters, Anna calls you to a table, 1 online", "1", "a dot"));
     tell({ ...call, over: true });
-    expect(shown()).toEqual(both("Friends, 1 online", "1", "no dot"));
+    expect(shown()).toEqual(both("Friends and letters, 1 online", "1", "no dot"));
   });
 
   it("says how many friends are online, team mates left out, and nothing while that is nobody or not known", async () => {
     await open();
-    expect(shown(), "before the server's first word").toEqual(both("Friends", "no number", "no dot"));
+    expect(shown(), "before the server's first word").toEqual(both("Friends and letters", "no number", "no dot"));
     act(() => void StubSocket.last.up());
     tell(state([online(CARL, false)]));
-    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    expect(shown()).toEqual(both("Friends and letters", "no number", "no dot"));
     tell({ type: "SOCIAL_PRESENCE", changes: [online(ANNA), online(BEN)] });
-    expect(shown()).toEqual(both("Friends, 2 online", "2", "no dot"));
+    expect(shown()).toEqual(both("Friends and letters, 2 online", "2", "no dot"));
     tell({ type: "SOCIAL_PRESENCE", changes: [{ u: ANNA, friend: true, online: false, seenAt: null }] });
-    expect(shown()).toEqual(both("Friends, 1 online", "1", "no dot"));
+    expect(shown()).toEqual(both("Friends and letters, 1 online", "1", "no dot"));
   });
 
   it("has a dot while somebody asks, said in the same name as the number", async () => {
@@ -565,7 +567,7 @@ describe("the way to one's friends", () => {
     tell(state([online(ANNA)], 1));
     expect(shown()).toEqual(both("Friends: somebody wants to be your friend, 1 online", "1", "a dot"));
     tell({ type: "SOCIAL_FRIEND", kind: "gone", player: { u: CARL, name: "Carl", avatar: "avatar-01" }, waiting: 0 });
-    expect(shown()).toEqual(both("Friends, 1 online", "1", "no dot"));
+    expect(shown()).toEqual(both("Friends and letters, 1 online", "1", "no dot"));
   });
 
   const letters = (count: number, requests = 0) => ({ ...state([]), unread: { letters: count, requests, team: 0, teamRequests: 0, friends: 0 } });
@@ -574,11 +576,11 @@ describe("the way to one's friends", () => {
     await open();
     act(() => void StubSocket.last.up());
     tell(letters(2, 1));
-    await vi.waitFor(() => expect(shown()).toEqual(both("Friends, 3 new letters", "no number", "a dot")));
+    await vi.waitFor(() => expect(shown()).toEqual(both("Friends and letters, 3 new letters", "no number", "a dot")));
     tell({ ...letters(0, 1), online: [online(ANNA)] });
-    expect(shown()).toEqual(both("Friends, 1 new letter, 1 online", "1", "a dot"));
+    expect(shown()).toEqual(both("Friends and letters, 1 new letter, 1 online", "1", "a dot"));
     tell(letters(0));
-    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    expect(shown()).toEqual(both("Friends and letters", "no number", "no dot"));
     tell({ ...letters(1), unread: { ...letters(1).unread, friends: 1 } });
     expect(shown()).toEqual(both("Friends: somebody wants to be your friend, 1 new letter", "no number", "a dot"));
   });
@@ -596,11 +598,11 @@ describe("the way to one's friends", () => {
     await isThere();
     act(() => void StubSocket.last.up());
     tell(letters(2, 1));
-    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    expect(shown()).toEqual(both("Friends and letters", "no number", "no dot"));
     act(() => board.told(["letters"]));
-    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    expect(shown()).toEqual(both("Friends and letters", "no number", "no dot"));
     act(() => board.told([]));
-    await vi.waitFor(() => expect(shown()).toEqual(both("Friends, 3 new letters", "no number", "a dot")));
+    await vi.waitFor(() => expect(shown()).toEqual(both("Friends and letters, 3 new letters", "no number", "a dot")));
     act(() => board.told(["letters"]));
     tell({ ...letters(1), unread: { ...letters(1).unread, friends: 1 } });
     expect(shown()).toEqual(both("Friends: somebody wants to be your friend", "no number", "a dot"));
@@ -611,7 +613,7 @@ describe("the way to one's friends", () => {
     act(() => void StubSocket.last.up());
     tell(state([online(ANNA)], 1));
     act(() => StubSocket.last.end(social.FINAL_CLOSE_CODES.switchedOff));
-    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    expect(shown()).toEqual(both("Friends and letters", "no number", "no dot"));
     expect(buttons().map(({ disabled }) => disabled)).toEqual([false, false]);
   });
 });

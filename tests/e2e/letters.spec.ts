@@ -350,7 +350,7 @@ test("a letter is told wherever the player is, but not in its own talk; what cam
   let told = async (): Promise<readonly string[]> => [];
   const page = await visit(browser, { token: ben.token }, async (opened) => void (told = await noteAll(opened, "notice")));
   const button = friendsOf(page);
-  await expect(button).toHaveAccessibleName(/^Friends/u);
+  await expect(button).toHaveAccessibleName(/^Friends and letters/u);
   // The page hears of a letter once its line is open: Anna is then known to be away, and the button has said so.
   await expect(async () => {
     await write(anna, ben, "Nobody else reads this");
@@ -358,7 +358,7 @@ test("a letter is told wherever the player is, but not in its own talk; what cam
   }).toPass();
   expect(new Set(await told())).toEqual(new Set([TOLD]));
   await expect(button).toHaveAttribute("data-dot", "true");
-  await expect(button).toHaveAccessibleName(/^Friends, \d+ new letters?/u);
+  await expect(button).toHaveAccessibleName(/^Friends and letters, \d+ new letters?/u);
 
   await openFriends(page);
   const before = (await told()).length;
@@ -377,7 +377,7 @@ test("a letter is told wherever the player is, but not in its own talk; what cam
   await write(anna, ben, "While you were away");
   const back = await visit(browser, { token: ben.token }, async (opened) => void (told = await noteAll(opened, "notice")));
   await expect(friendsOf(back)).toHaveAttribute("data-dot", "true");
-  await expect(friendsOf(back)).toHaveAccessibleName("Friends, 1 new letter");
+  await expect(friendsOf(back)).toHaveAccessibleName("Friends and letters, 1 new letter");
   expect(await told()).toEqual([]);
 });
 
@@ -534,9 +534,21 @@ test.describe("with letters the test has written", () => {
         language = locale;
         await page.reload();
         await openFriends(page);
-        await expect(friends(page).getByRole("button", { name: friendTexts(locale)("rulesFirst") })).toBeVisible();
+        const rulesButton = friends(page).locator(".friendsHead").getByRole("button", { name: friendTexts(locale)("rules") });
+        await expect(rulesButton).toBeVisible();
         await expect(friends(page).locator(".writeSign").first()).toBeVisible();
         expect.soft(await wrongIn(friends(page)), `${locale}: friends`).toEqual([]);
+        await rulesButton.click();
+        const rules = page.locator(".rulesDialog");
+        await expect(rules).toBeVisible();
+        expect.soft(await rules.evaluate((window) => {
+          const title = document.createRange();
+          title.selectNodeContents(window.querySelector("h2")!);
+          const close = window.querySelector(".settingsCloseButton")!.getBoundingClientRect();
+          return [...title.getClientRects()].some(({ right, top, bottom }) => right > close.left && top < close.bottom && bottom > close.top);
+        }), `${locale}: the name of the rules lies under their way out`).toBe(false);
+        await rules.locator(".settingsCloseButton").click();
+        await expect(rules).toHaveCount(0);
         await tab(page, locale).click();
         await expect(friends(page).locator(".ltMet li")).toHaveCount(2);
         expect.soft(await wrongIn(friends(page)), `${locale}: letters`).toEqual([]);

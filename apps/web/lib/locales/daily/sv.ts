@@ -14,7 +14,7 @@ export const sv = {
   },
   wheelNone: "Spela för att få ett snurr",
   wheelDone: "Alla snurr använda idag",
-  wheelRule: "Slutför ett spel, oavsett vinst eller förlust, så får du ett gratissnurr. Upp till {spins} om dagen. Slots och övningspyramider räknas inte.",
+  wheelRule: "Slutför ett spel, oavsett vinst eller förlust, så får du ett gratissnurr. Upp till {spins} om dagen. Slots, övningspyramider och kluringar räknas inte.",
   wheelSpin: "Snurra",
   wheelSkip: "Hoppa över",
   wheelPlay: "Spela ett spel",

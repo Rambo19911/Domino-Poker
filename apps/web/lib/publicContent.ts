@@ -33,7 +33,7 @@
 // nozīmē, ka diviem pretiniekiem tā nav” — patiesībā garantē tikai vienu).
 
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { ANALYST_CONFIG, CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FIRST_BONUS_LEVEL, FRIENDS_CONFIG, INVITE_COINS, league, leagueReward, PUZZLE_COINS, PUZZLE_CONFIG, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { ANALYST_CONFIG, CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FIRST_BONUS_LEVEL, FRIENDS_CONFIG, INVITE_COINS, league, leagueReward, LETTERS_CONFIG, PUZZLE_COINS, PUZZLE_CONFIG, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 
 import { BUILD_PARTS } from "./publicPages";
 import { SCREENSHOT_FILES, type PublicImage } from "./publicScreenshots";
@@ -88,7 +88,7 @@ type ScreenshotText = { readonly alt: string; readonly caption: string };
 const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, ScreenshotText>>> = {
   en: {
     "domino-poker-single-player-lobby": {
-      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Daily Pyramid, the Weekly Cup with its countdown and the Boss Arena on the left, and on the right Classic Domino and a third game to switch to, beside the player's profile with the crest of their team on the rim of the picture. In the row at the top stand the medal of the Weekly League, with the place in the group and the time left, and beside it Friends, which shows that five friends are online.",
+      alt: "The Domino Poker lobby: the single-player and multiplayer wheel around the game's coin with the round counter at seven, the Daily Pyramid, the Weekly Cup with its countdown and the Boss Arena on the left, and on the right Classic Domino and a third game to switch to, beside the player's profile with the crest of their team on the rim of the picture. In the row at the top stand the medal of the Weekly League, with the place in the group and the time left, and beside it Friends and letters, which shows that five friends are online.",
       caption:
         "The lobby: pick single player or multiplayer, and choose how many rounds the match lasts."
     },
@@ -120,7 +120,7 @@ const SCREENSHOT_TEXT: Record<IndexedLocale, Readonly<Record<ScreenshotSlug, Scr
   },
   lv: {
     "domino-poker-single-player-lobby": {
-      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Daily Pyramid, Weekly Cup ar laika atskaiti un Boss Arena, labajā — Classic Domino un trešā spēle, uz kurām var pārslēgties, un spēlētāja profils ar komandas ģerboni uz attēla apmales. Augšējā rindā ir Nedēļas līgas medaļa ar vietu grupā un atlikušo laiku, un tai blakus — Draugi, kur redzams, ka pieci draugi ir tiešsaistē.",
+      alt: "Domino Poker lobijs: viena spēlētāja un daudzspēlētāju ripa ap spēles monētu ar raundu skaitītāju uz septiņiem, kreisajā pusē Daily Pyramid, Weekly Cup ar laika atskaiti un Boss Arena, labajā — Classic Domino un trešā spēle, uz kurām var pārslēgties, un spēlētāja profils ar komandas ģerboni uz attēla apmales. Augšējā rindā ir Nedēļas līgas medaļa ar vietu grupā un atlikušo laiku, un tai blakus — Draugi un vēstules, kur redzams, ka pieci draugi ir tiešsaistē.",
       caption:
         "Lobijs: izvēlies viena spēlētāja vai daudzspēlētāju režīmu un to, cik raundu ilgs partija."
     },
@@ -177,7 +177,7 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
     steps: [
       {
         title: "Open the game",
-        body: "Single-player and free multiplayer rooms work without an account. You need a free account to earn gold coins, keep statistics, add friends, be in a team, play in the Weekly League, use the Store, enter the Weekly Challenge or sit in rooms with a coin entry fee."
+        body: "Single-player and free multiplayer rooms work without an account. You need a free account to earn gold coins, keep statistics, add friends, write letters, be in a team, play in the Weekly League, use the Store, enter the Weekly Challenge or sit in rooms with a coin entry fee."
       },
       {
         title: "Pick a mode",
@@ -213,7 +213,7 @@ const HOW_TO_PLAY: Record<IndexedLocale, HowToPlayContent> = {
     steps: [
       {
         title: "Atver spēli",
-        body: "Viena spēlētāja režīms un bezmaksas daudzspēlētāju istabas darbojas bez konta. Bezmaksas konts vajadzīgs, lai krātu zelta monētas un statistiku, pievienotu draugus, būtu komandā, spēlētu Nedēļas līgā, iepirktos veikalā, piedalītos Nedēļas izaicinājumā vai spēlētu istabās ar monētu dalības maksu."
+        body: "Viena spēlētāja režīms un bezmaksas daudzspēlētāju istabas darbojas bez konta. Bezmaksas konts vajadzīgs, lai krātu zelta monētas un statistiku, pievienotu draugus, rakstītu vēstules, būtu komandā, spēlētu Nedēļas līgā, iepirktos veikalā, piedalītos Nedēļas izaicinājumā vai spēlētu istabās ar monētu dalības maksu."
       },
       {
         title: "Izvēlies režīmu",
@@ -380,6 +380,9 @@ const [PLANTED, GROWN] = [TREE_STEPS[0]!, TREE_STEPS.at(-1)!];
 /** What has to be played before an invited friend brings more coins, for how long a link is remembered, and how many friends bring what coins cannot buy. */
 const { inviteGames, inviteDaysPlayed, inviteDays, hostSteps } = FRIENDS_CONFIG;
 
+/** For how long those who sat at one table can write to each other, and for how many days a letter is kept. */
+const { meetingHours, keptDays } = LETTERS_CONFIG;
+
 /** The weekly league: its lowest and its highest level, by their tiles, and how it is played and paid. */
 const { LEAGUE_CONFIG, LEAGUE_LEVELS } = league;
 const [LOWEST, HIGHEST] = [LEAGUE_LEVELS[0]!.tile, LEAGUE_LEVELS.at(-1)!.tile];
@@ -408,8 +411,8 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
         value: "Real-time four-seat tables; the host can fill empty seats with bots"
       },
       {
-        label: "Friends",
-        value: "A list that shows who is online and in which game, and links that lead others straight to a seat at your table"
+        label: "Friends and letters",
+        value: "A list that shows who is online and in which game, links that lead others straight to a seat at your table, and letters between players"
       },
       {
         label: "Teams",
@@ -475,8 +478,8 @@ const ABOUT: Record<IndexedLocale, AboutContent> = {
         value: "Reāllaika galdi ar četrām vietām; saimnieks tukšās vietas var aizpildīt ar botiem"
       },
       {
-        label: "Draugi",
-        value: "Saraksts, kurā redzams, kurš ir tiešsaistē un kurā spēlē, un saites, kas citus ved tieši uz vietu pie tava galda"
+        label: "Draugi un vēstules",
+        value: "Saraksts, kurā redzams, kurš ir tiešsaistē un kurā spēlē, saites, kas citus ved tieši uz vietu pie tava galda, un vēstules starp spēlētājiem"
       },
       {
         label: "Teams",
@@ -555,11 +558,12 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         ]
       },
       {
-        heading: "Friends",
+        heading: "Friends and letters",
         paragraphs: [
           "Ask a player to be your friend by their exact name, or on the card that opens when you press their picture. Your list shows who is online and in which game. When a friend waits at a table with a free seat, one press takes you there; if the table has an entry fee, you see it first.",
           "While your own room waits, you can call a friend to it with one press or send anybody a link, for a private room too. The link leads straight to a seat, and a free room needs no account.",
-          `A friend's link is remembered for ${inviteDays} days, so whoever comes by it can play first and create an account later. With the account the two are friends, and a gift with gold coins waits for the new player; after enough games there is one more for each of the two. For ${hostSteps.title}, ${hostSteps.frame} and ${hostSteps.trophy} invited friends who play there is a title, a frame and a trophy that coins cannot buy.`
+          `A friend's link is remembered for ${inviteDays} days, so whoever comes by it can play first and create an account later. With the account the two are friends, and a gift with gold coins waits for the new player; after enough games there is one more for each of the two. For ${hostSteps.title}, ${hostSteps.frame} and ${hostSteps.trophy} invited friends who play there is a title, a frame and a trophy that coins cannot buy.`,
+          `Write letters to friends, to members of your team and to players you sat with at a table in the last ${meetingHours} hours. The first letter to a player you have only met at a table is a request: once it is accepted, you can write to each other. You choose who may write to you: all of them, friends only, or nobody. A letter is kept for ${keptDays} days, and one press translates it into your language. You can block a player, or report a talk to the administrator.`
         ]
       },
       {
@@ -665,11 +669,12 @@ const HOME: Record<IndexedLocale, HomeContent> = {
         ]
       },
       {
-        heading: "Draugi",
+        heading: "Draugi un vēstules",
         paragraphs: [
           "Uzaicini spēlētāju draugos: ieraksti precīzu vārdu vai nospied uz spēlētāja attēla un atver kartīti. Tavā sarakstā redzams, kurš ir tiešsaistē un kurā spēlē. Ja draugs gaida pie galda ar brīvu vietu, tur nokļūsti ar vienu pogas spiedienu; ja ir dalības maksa, vispirms to redzi.",
           "Kamēr tava istaba gaida spēlētājus, ar vienu pogas spiedienu vari pasaukt draugu vai jebkuram nosūtīt saiti; tas der arī privātai istabai. Saite ved tieši uz vietu pie galda, un bezmaksas istabā konts nav vajadzīgs.",
-          `Drauga saiti spēle atceras ${inviteDays} dienas, tāpēc vispirms var paspēlēt un kontu izveidot vēlāk. Līdz ar kontu abi kļūst par draugiem, un jauno spēlētāju gaida dāvana ar zelta monētām; kad nospēlēts pietiekami daudz spēļu, katru no abiem gaida vēl viena. Par ${hostSteps.title}, ${hostSteps.frame} un ${hostSteps.trophy} uzaicinātiem draugiem, kas spēlē, saņem titulu, rāmi un trofeju, ko par monētām nevar nopirkt.`
+          `Drauga saiti spēle atceras ${inviteDays} dienas, tāpēc vispirms var paspēlēt un kontu izveidot vēlāk. Līdz ar kontu abi kļūst par draugiem, un jauno spēlētāju gaida dāvana ar zelta monētām; kad nospēlēts pietiekami daudz spēļu, katru no abiem gaida vēl viena. Par ${hostSteps.title}, ${hostSteps.frame} un ${hostSteps.trophy} uzaicinātiem draugiem, kas spēlē, saņem titulu, rāmi un trofeju, ko par monētām nevar nopirkt.`,
+          `Raksti vēstules draugiem, savas komandas dalībniekiem un spēlētājiem, ar kuriem pēdējās ${meetingHours} stundās sēdēji pie viena galda. Pirmā vēstule spēlētājam, kuru satiki tikai pie galda, ir lūgums: tiklīdz tas ir pieņemts, varat rakstīt viens otram. Tu izvēlies, kas tev drīkst rakstīt: visi šie spēlētāji, tikai draugi vai neviens. Vēstule tiek glabāta ${keptDays} dienas, un ar vienu klikšķi to var iztulkot tavā valodā. Tu vari bloķēt spēlētāju vai ziņot administratoram par saraksti.`
         ]
       },
       {

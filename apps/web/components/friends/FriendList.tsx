@@ -68,7 +68,7 @@ export function FriendList({ lists, askedBefore, ways }: FriendListProps) {
         {isEmpty && blocked.length === 0 ? null : (
           <div className="friendsCount">
             <h3>{words("friendsOf", { have: friends.length, max: FRIENDS_CONFIG.maxFriends })}</h3>
-            {blocked.length === 0 ? null : <MoreMenu label={words("more", { name: words("titleFirst") })} items={[{ label: words("blocked"), onPress: ways.showBlocked }]} playClick={playClick} />}
+            {blocked.length === 0 ? null : <MoreMenu label={words("more", { name: words("tabFriends") })} items={[{ label: words("blocked"), onPress: ways.showBlocked }]} playClick={playClick} />}
           </div>
         )}
         {isEmpty ? <NoFriends said={words("empty")} /> : <Friends friends={friends} isBusy={isBusy} ways={ways} />}

@@ -14,7 +14,7 @@ export const es = {
   },
   wheelNone: "Juega para conseguir un giro",
   wheelDone: "Ya usaste todos los giros de hoy",
-  wheelRule: "Termina una partida, ganes o pierdas, y recibe un giro gratis. Hasta {spins} al día. No cuentan Slots ni las pirámides de práctica.",
+  wheelRule: "Termina una partida, ganes o pierdas, y recibe un giro gratis. Hasta {spins} al día. No cuentan Slots, las pirámides de práctica ni los acertijos.",
   wheelSpin: "Girar",
   wheelSkip: "Saltar",
   wheelPlay: "Jugar una partida",

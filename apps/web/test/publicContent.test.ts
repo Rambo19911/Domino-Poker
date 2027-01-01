@@ -1,6 +1,6 @@
 import { TRUMPS } from "@domino-poker/core";
 import { FIVES_CONFIG } from "@domino-poker/core/classic";
-import { ANALYST_CONFIG, CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, league, PUZZLE_COINS, PUZZLE_CONFIG, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
+import { ANALYST_CONFIG, CRYSTAL_BACK, CRYSTAL_BONUSES, CRYSTAL_LEVELS, FRIENDS_CONFIG, INVITE_COINS, LETTERS_CONFIG, league, PUZZLE_COINS, PUZZLE_CONFIG, PYRAMID_CLEAR_COINS, TEAM_CONFIG, TEAM_PRICE, TREE_STEPS, WHEEL_SPINS_A_DAY } from "@domino-poker/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PUBLIC_DOCUMENTS } from "../lib/publicDocuments";
@@ -406,18 +406,29 @@ describe("About", () => {
 
 describe("Friends on the public pages", () => {
   const said = {
-    en: { name: "Friends", gifts: "gift", noAccount: "needs no account", soon: /team|league|puzzle|letter/iu },
-    lv: { name: "Draugi", gifts: "dāvan", noAccount: "konts nav vajadzīgs", soon: /komand|līg[aāu]|mīkl|vēstul/iu }
+    en: { name: "Friends and letters", gifts: "gift", noAccount: "needs no account", letter: "letter", account: "write letters" },
+    lv: { name: "Draugi un vēstules", gifts: "dāvan", noAccount: "konts nav vajadzīgs", letter: "vēstul", account: "rakstītu vēstules" }
   };
 
   it("are told of in both languages: for how long a link is remembered, that a free room needs no account, and what coins cannot buy", () => {
     for (const locale of INDEXED_LOCALES) {
-      const { name, gifts, noAccount, soon } = said[locale];
+      const { name, gifts, noAccount } = said[locale];
       const home = getHome(locale).sections.find(({ heading }) => heading === name)?.paragraphs.join(" ");
       const { inviteDays, hostSteps } = FRIENDS_CONFIG;
       for (const words of [gifts, noAccount, `${inviteDays}`, `${hostSteps.title}, ${hostSteps.frame} `, `${hostSteps.trophy}`]) expect(home, locale).toContain(words);
-      expect(home, locale).not.toMatch(soon);
       expect(getAbout(locale).facts.map(({ label }) => label), locale).toContain(name);
+    }
+  });
+
+  it("have letters: to whom one can write, for how long a letter is kept, and that they want an account", () => {
+    const { meetingHours, keptDays } = LETTERS_CONFIG;
+    for (const locale of INDEXED_LOCALES) {
+      const { name, letter, account } = said[locale];
+      const home = getHome(locale);
+      const told = home.sections.find(({ heading }) => heading === name)?.paragraphs.find((paragraph) => paragraph.includes(`${keptDays}`) && paragraph.includes(letter));
+      expect(told, locale).toContain(`${meetingHours}`);
+      expect(getAbout(locale).facts.find(({ label }) => label === name)?.value, locale).toContain(letter);
+      expect(getHowToPlay(locale).steps.map(({ body }) => body).join(" "), locale).toContain(account);
     }
   });
 
@@ -432,8 +443,8 @@ describe("Friends on the public pages", () => {
 
 describe("Teams on the public pages", () => {
   const said = {
-    en: { after: "Friends", members: "10 players", bank: "bank", stays: "stays with the team", ends: "ends after 7 days", online: "Multiplayer", card: "with their team, trophies", account: "be in a team", crest: "crest of their team", crystal: "crystal", stay: "What is invested stays in the crystal", atTables: "at every table", later: /league|rating|letter|soon/iu },
-    lv: { after: "Draugi", members: "10 spēlētāji", bank: "bank", stays: "paliek komandai", ends: "pēc 7 dienām", online: "Daudzspēlētāju režīms", card: "komandu, trofejām", account: "būtu komandā", crest: "komandas ģerboni", crystal: "kristāl", stay: "Ieguldītais paliek kristālā", atTables: "pie katra galda", later: /līg[aāu]|reiting|vēstul|drīzumā/iu }
+    en: { after: "Friends and letters", members: "10 players", bank: "bank", stays: "stays with the team", ends: "ends after 7 days", online: "Multiplayer", card: "with their team, trophies", account: "be in a team", crest: "crest of their team", crystal: "crystal", stay: "What is invested stays in the crystal", atTables: "at every table", later: /league|rating|letter|soon/iu },
+    lv: { after: "Draugi un vēstules", members: "10 spēlētāji", bank: "bank", stays: "paliek komandai", ends: "pēc 7 dienām", online: "Daudzspēlētāju režīms", card: "komandu, trofejām", account: "būtu komandā", crest: "komandas ģerboni", crystal: "kristāl", stay: "Ieguldītais paliek kristālā", atTables: "pie katra galda", later: /līg[aāu]|reiting|vēstul|drīzumā/iu }
   };
 
   it("are told of in both languages, after Friends: how many are in one, what it costs, how one gets in, and whose the coins of the bank are", () => {

@@ -14,7 +14,7 @@ export const da = {
   },
   wheelNone: "Spil og få et spin",
   wheelDone: "Alle spin brugt i dag",
-  wheelRule: "Gennemfør et spil, uanset om du vinder eller taber, og få et gratis spin. Op til {spins} om dagen. Slots og øvepyramider tæller ikke.",
+  wheelRule: "Gennemfør et spil, uanset om du vinder eller taber, og få et gratis spin. Op til {spins} om dagen. Slots, øvepyramider og gåder tæller ikke.",
   wheelSpin: "Spin",
   wheelSkip: "Spring over",
   wheelPlay: "Spil et spil",

@@ -46,7 +46,6 @@ export const hu = {
   },
   disbandingOff: "A(z) {team} csapat marad",
   noticesSwitch: "Csapat- és üzenetértesítések",
-  noticesSwitchFirst: "Csapatértesítések",
   eyeButton: "Kő felfedése",
   eyePick: "Válaszd ki egy másik játékos egyik kövét",
   eyeBack: "{name} {nth}. kövének felfedése",

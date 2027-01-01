@@ -46,7 +46,6 @@ export const it = {
   },
   disbandingOff: "{team} resta",
   noticesSwitch: "Avvisi su squadre e messaggi",
-  noticesSwitchFirst: "Avvisi sulle squadre",
   eyeButton: "Scopri una tessera",
   eyePick: "Scegli una tessera di un altro giocatore",
   eyeBack: "Scopri la tessera {nth} di {name}",

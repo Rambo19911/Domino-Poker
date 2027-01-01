@@ -14,7 +14,7 @@ export const it = {
   },
   wheelNone: "Gioca per un giro",
   wheelDone: "Giri di oggi esauriti",
-  wheelRule: "Completa una partita, che tu vinca o perda, e ottieni un giro gratis. Fino a {spins} al giorno. Slot e piramidi di pratica non contano.",
+  wheelRule: "Completa una partita, che tu vinca o perda, e ottieni un giro gratis. Fino a {spins} al giorno. Slot, piramidi di pratica ed enigmi non contano.",
   wheelSpin: "Gira",
   wheelSkip: "Salta",
   wheelPlay: "Gioca una partita",

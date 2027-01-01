@@ -51,7 +51,6 @@ export const cs = {
   },
   disbandingOff: "Tým {team} zůstává",
   noticesSwitch: "Oznámení o týmech a zprávách",
-  noticesSwitchFirst: "Oznámení o týmech",
   eyeButton: "Odkrýt kámen",
   eyePick: "Vyberte kámen jiného hráče",
   eyeBack: "Odkrýt {nth}. kámen hráče {name}",

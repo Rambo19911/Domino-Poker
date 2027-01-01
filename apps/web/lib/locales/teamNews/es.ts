@@ -46,7 +46,6 @@ export const es = {
   },
   disbandingOff: "{team} sigue",
   noticesSwitch: "Avisos de equipos y mensajes",
-  noticesSwitchFirst: "Avisos de equipos",
   eyeButton: "Destapar una ficha",
   eyePick: "Elige una ficha de otro jugador",
   eyeBack: "Destapar la ficha {nth} de {name}",

@@ -15,7 +15,7 @@ export const sk = {
   },
   wheelNone: "Hrajte o zatočenie",
   wheelDone: "Všetky dnešné zatočenia sú využité",
-  wheelRule: "Dokončite hru, či už vyhráte, alebo prehráte, a získate zatočenie zadarmo. Najviac {spins} denne. Automaty a tréningové pyramídy sa nepočítajú.",
+  wheelRule: "Dokončite hru, či už vyhráte, alebo prehráte, a získate zatočenie zadarmo. Najviac {spins} denne. Automaty, tréningové pyramídy a hádanky sa nepočítajú.",
   wheelSpin: "Zatočiť",
   wheelSkip: "Preskočiť",
   wheelPlay: "Zahrať si hru",

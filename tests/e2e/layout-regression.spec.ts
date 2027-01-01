@@ -461,12 +461,12 @@ test.describe("Friends in the lobby", () => {
 
       letIn();
       const friends = friendsOf(page);
-      await expect(friends).toHaveAccessibleName("Friends");
+      await expect(friends).toHaveAccessibleName("Friends and letters");
       await expect(friends.locator(".friendsOnline")).toHaveCount(0);
       expect(await placesOf(page, WORDS), "once it is there").toEqual(before);
       for (const count of [1, 12, 128]) {
         social.tell({ type: "SOCIAL_PRESENCE", changes: people(count) });
-        await expect(friends).toHaveAccessibleName(`Friends, ${count} online`);
+        await expect(friends).toHaveAccessibleName(`Friends and letters, ${count} online`);
         await expect(friends.locator(".friendsOnline")).toHaveText(String(count));
         expect(await placesOf(page, WORDS), `${count} online`).toEqual(before);
       }

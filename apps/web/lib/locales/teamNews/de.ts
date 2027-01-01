@@ -46,7 +46,6 @@ export const de = {
   },
   disbandingOff: "{team} bleibt",
   noticesSwitch: "Hinweise zu Teams und Nachrichten",
-  noticesSwitchFirst: "Hinweise zu Teams",
   eyeButton: "Stein aufdecken",
   eyePick: "Wähle einen Stein eines anderen Spielers",
   eyeBack: "Stein {nth} von {name} aufdecken",

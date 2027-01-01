@@ -16,7 +16,7 @@ export const pl = {
   },
   wheelNone: "Zagraj, by zakręcić",
   wheelDone: "Dziś wykorzystano wszystkie zakręcenia",
-  wheelRule: "Ukończ grę, niezależnie od wyniku, a dostaniesz darmowe zakręcenie. Do {spins} dziennie. Automaty i piramidy treningowe się nie liczą.",
+  wheelRule: "Ukończ grę, niezależnie od wyniku, a dostaniesz darmowe zakręcenie. Do {spins} dziennie. Automaty, piramidy treningowe i zagadki się nie liczą.",
   wheelSpin: "Zakręć",
   wheelSkip: "Pomiń",
   wheelPlay: "Zagraj partię",

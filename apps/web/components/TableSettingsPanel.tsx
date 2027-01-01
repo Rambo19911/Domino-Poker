@@ -33,7 +33,7 @@ export function TableSettingsPanel({ locale, onClick }: { readonly locale: Local
       <Setting name={t("screenShake")} on={effects && shake} disabled={!effects} onChange={change(screenShake.set)} />
       <Setting name={t("stickersAndGifts")} on={reactions} onChange={change(reactionsShown.set)} />
       {/* It has its place before its name has come: nothing under it moves then. */}
-      {news === null || !isOn("teams") ? null : <Setting name={news?.("noticesSwitchFirst") ?? ""} on={notices} disabled={news === undefined} onChange={change(noticesShown.set)} />}
+      {news === null || !(isOn("teams") || isOn("letters")) ? null : <Setting name={news?.("noticesSwitch") ?? ""} on={notices} disabled={news === undefined} onChange={change(noticesShown.set)} />}
       {/* Until a season is ready nothing falls, and there is nothing to turn off. */}
       {readySeasons().length === 0 ? null : <Setting name={t("seasonLooks")} on={seasons} onChange={change(seasonsShown.set)} />}
     </div>

@@ -46,7 +46,6 @@ export const da = {
   },
   disbandingOff: "{team} består",
   noticesSwitch: "Notifikationer om hold og beskeder",
-  noticesSwitchFirst: "Notifikationer om hold",
   eyeButton: "Afslør en brik",
   eyePick: "Vælg en brik hos en anden spiller",
   eyeBack: "Afslør brik {nth} hos {name}",

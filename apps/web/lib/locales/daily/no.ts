@@ -14,7 +14,7 @@ export const no = {
   },
   wheelNone: "Spill for å få et spinn",
   wheelDone: "Alle spinn brukt i dag",
-  wheelRule: "Fullfør et parti, enten du vinner eller taper, og få et gratis spinn. Opptil {spins} om dagen. Spilleautomater og øvingspyramider teller ikke.",
+  wheelRule: "Fullfør et parti, enten du vinner eller taper, og få et gratis spinn. Opptil {spins} om dagen. Spilleautomater, øvingspyramider og nøtter teller ikke.",
   wheelSpin: "Spinn",
   wheelSkip: "Hopp over",
   wheelPlay: "Spill et parti",

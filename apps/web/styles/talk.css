@@ -168,6 +168,16 @@
   overflow-wrap: anywhere;
 }
 
+/* While a line is written sign by sign, the signs lie over its words, line for line: so the words are a box, as wide as
+   their longest line. Signs that stand alone are wider by a fraction of a pixel, and the last one must not go under the others. */
+.talkWords > [data-writing] {
+  display: inline-block;
+}
+
+.talkWords .liveTextLetters {
+  right: -1px;
+}
+
 /* What can be done about a line stands beside both of its rows, in a column that is there only with it. */
 .talkAnswer {
   position: relative;

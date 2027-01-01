@@ -139,6 +139,7 @@ describe("a spin of the wheel", () => {
     expect(screen.getByText("Golden spin ready")).toBeTruthy();
     expect(container.querySelectorAll(".wheelPrize")).toHaveLength(8);
     expect(within(screen.getByRole("list")).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["50,000", "20,000", "3 × 10,000", "3 × 5,000"]);
+    expect(screen.getByText(/win or lose/u).textContent).toContain("Slots, practice pyramids and puzzles do not count.");
     expect(screen.getByText(/On average it pays 14,375 coins/u)).toBeTruthy();
     expect(screen.queryByText(/The arrows pay/u)).toBeNull();
 

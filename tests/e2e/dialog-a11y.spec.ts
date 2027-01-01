@@ -110,7 +110,7 @@ test.describe("dialog accessibility", () => {
     );
     await page.goto("/");
 
-    const friends = page.getByRole("dialog", { name: "Friends", exact: true });
+    const friends = page.getByRole("dialog", { name: "Friends and letters", exact: true });
     const signIn = page.getByRole("dialog", { name: "Account" });
     await expect(async () => {
       await friendsOf(page).press("Enter");
@@ -122,7 +122,7 @@ test.describe("dialog accessibility", () => {
     await page.keyboard.press("Enter");
     await expectModalDialog(friends);
     await expect(signIn).toHaveCount(0);
-    const [rules, close] = [friends.getByRole("button", { name: "How friends work" }), friends.getByRole("button", { name: "Close" })];
+    const [rules, close] = [friends.getByRole("button", { name: "How friends and letters work" }), friends.getByRole("button", { name: "Close" })];
     const [field, ask] = [friends.getByRole("textbox", { name: "Exact name of a player" }), friends.getByRole("button", { name: "Ask" })];
     const [row, join] = [friends.getByRole("listitem").getByRole("button").first(), friends.getByRole("button", { name: "Join LunaDeals" })];
     const tab = friends.getByRole("tab", { name: "Friends" });
@@ -209,7 +209,7 @@ test.describe("dialog accessibility", () => {
       });
       await page.goto("/");
 
-      const window = page.getByRole("dialog", { name: "Friends", exact: true });
+      const window = page.getByRole("dialog", { name: "Friends and letters", exact: true });
       await expect(async () => {
         await friendsOf(page).press("Enter");
         await expect(window).toBeVisible({ timeout: 2_000 });
@@ -220,11 +220,11 @@ test.describe("dialog accessibility", () => {
       const letters = window.getByRole("tab", { name: "Letters" });
       await expect(letters).toBeFocused();
       const [row, back, field] = [window.locator(".ltThread"), window.getByRole("button", { name: "All letters" }), window.getByRole("textbox", { name: "Letters: LunaDeals" })];
-      const signs = [window.getByRole("button", { name: "How friends work" }).first(), window.getByRole("button", { name: "Close" })];
+      const signs = [window.getByRole("button", { name: "How friends and letters work" }).first(), window.getByRole("button", { name: "Close" })];
       const met = ["Profile of Dora", "Write to Dora", "Add friend Dora"].map((name) => window.getByRole("button", { name }));
       await expect(row).toBeVisible();
       await expect(met[0]!).toBeVisible();
-      const choice = [window.getByRole("button", { name: "How friends work" }).last(), window.getByRole("radio", { name: "Everybody" })];
+      const choice = [window.getByRole("button", { name: "How friends and letters work" }).last(), window.getByRole("radio", { name: "Everybody" })];
       for (const next of [...signs, row, ...met, ...choice]) {
         await page.keyboard.press("Tab");
         await expect(next).toBeFocused();

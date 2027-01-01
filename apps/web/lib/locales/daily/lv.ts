@@ -15,7 +15,7 @@ export const lv = {
   },
   wheelNone: "Spēlē, lai iegūtu griezienu",
   wheelDone: "Šodien visi griezieni izmantoti",
-  wheelRule: "Pabeidz spēli, uzvarot vai zaudējot, un saņem bezmaksas griezienu. Līdz {spins} griezieniem dienā. Spēļu automāti un treniņu piramīdas neskaitās.",
+  wheelRule: "Pabeidz spēli, uzvarot vai zaudējot, un saņem bezmaksas griezienu. Līdz {spins} griezieniem dienā. Spēļu automāti, treniņu piramīdas un mīklas neskaitās.",
   wheelSpin: "Griezt",
   wheelSkip: "Izlaist",
   wheelPlay: "Spēlēt spēli",

@@ -15,7 +15,7 @@ export const lt = {
   },
   wheelNone: "Žaiskite dėl sukimo",
   wheelDone: "Visi šiandienos sukimai panaudoti",
-  wheelRule: "Užbaikite partiją — nesvarbu, laimėsite ar pralaimėsite — ir gaukite nemokamą sukimą. Iki {spins} per dieną. Lošimo automatai ir treniruočių piramidės neskaičiuojami.",
+  wheelRule: "Užbaikite partiją — nesvarbu, laimėsite ar pralaimėsite — ir gaukite nemokamą sukimą. Iki {spins} per dieną. Lošimo automatai, treniruočių piramidės ir galvosūkiai neskaičiuojami.",
   wheelSpin: "Sukti",
   wheelSkip: "Praleisti",
   wheelPlay: "Žaisti partiją",

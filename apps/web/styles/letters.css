@@ -345,6 +345,13 @@
   height: 30px;
 }
 
+/* The name of the rules takes two rows on a phone in many languages, and the way out lies in the corner over them. */
+@media (max-width: 560px) {
+  .friendsRules .settingsHeader > div {
+    padding-right: 40px;
+  }
+}
+
 /* ── What the player tells the administrator ── */
 .ltReport form > p {
   margin: 0 0 14px;
@@ -415,16 +422,6 @@
   z-index: 0;
   grid-area: 1 / 1;
   padding: 9px 0 9px 14px;
-}
-
-/* While a letter is written sign by sign, the signs lie over its words, line for line: so the words are a box, as wide as
-   their longest line. Signs that stand alone are wider by a fraction of a pixel, and the last one must not go under the others. */
-.ltTalk .talkWords > [data-writing] {
-  display: inline-block;
-}
-
-.ltTalk .liveTextLetters {
-  right: -1px;
 }
 
 .ltTalk .talkHead > time {

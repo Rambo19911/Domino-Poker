@@ -46,7 +46,6 @@ export const pt = {
   },
   disbandingOff: "A equipa {team} continua",
   noticesSwitch: "Avisos sobre equipas e mensagens",
-  noticesSwitchFirst: "Avisos sobre equipas",
   eyeButton: "Revelar peça",
   eyePick: "Escolhe uma peça de outro jogador",
   eyeBack: "Revelar a peça {nth} de {name}",

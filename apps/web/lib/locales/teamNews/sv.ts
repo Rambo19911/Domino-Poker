@@ -46,7 +46,6 @@ export const sv = {
   },
   disbandingOff: "{team} blir kvar",
   noticesSwitch: "Notiser om lag och meddelanden",
-  noticesSwitchFirst: "Notiser om lag",
   eyeButton: "Avslöja en bricka",
   eyePick: "Välj en bricka hos en annan spelare",
   eyeBack: "Avslöja bricka {nth} hos {name}",

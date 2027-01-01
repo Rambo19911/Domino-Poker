@@ -17,16 +17,11 @@ const wordsOf = (message: Message): string => formsOf(message).join(" ").replace
 
 /** What stands on a button, a tab or an item of a menu. */
 const BUTTONS = [
-  "invite", "share", "openRooms", "playBots", "toLobby", "titleFirst", "tabFriends", "ask", "accept", "decline",
+  "invite", "share", "openRooms", "playBots", "toLobby", "title", "tabFriends", "ask", "accept", "decline",
   "callFriend", "called", "remove", "block", "unblock", "add", "asked", "areFriends", "shareOwn"
 ] as const satisfies readonly Key[];
 /** So many signs still stand in one row of a window 360 pixels wide. */
 const LONGEST_BUTTON = 24;
-
-/** A text for now, and the one that also speaks of what is still to come. */
-const PAIRS = [
-  ["titleFirst", "title"], ["blockMeansFirst", "blockMeans"], ["rulesFirst", "rules"]
-] as const satisfies readonly (readonly [Key, Key])[];
 
 const NAME = "W".repeat(24);
 /** The longest name and the largest numbers a text is ever given. */
@@ -79,10 +74,6 @@ describe.each(CODES)("the words of friends and links: %s", (code) => {
 
   it("keeps its buttons short", () => {
     for (const key of BUTTONS) expect([...messages[key]].length, `${key}: ${messages[key]}`).toBeLessThanOrEqual(LONGEST_BUTTON);
-  });
-
-  it("says something else where more is still to come", () => {
-    for (const [now, later] of PAIRS) expect(messages[now], now).not.toBe(messages[later]);
   });
 
   if (code !== "en") it("is translated: its texts are not the English ones", () => {

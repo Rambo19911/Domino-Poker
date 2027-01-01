@@ -14,7 +14,7 @@ export const nl = {
   },
   wheelNone: "Speel voor een draai",
   wheelDone: "Alle draaien van vandaag gebruikt",
-  wheelRule: "Speel een potje uit, of je nu wint of verliest, en je krijgt een gratis draai. Maximaal {spins} per dag. Slots en oefenpiramides tellen niet mee.",
+  wheelRule: "Speel een potje uit, of je nu wint of verliest, en je krijgt een gratis draai. Maximaal {spins} per dag. Slots, oefenpiramides en puzzels tellen niet mee.",
   wheelSpin: "Draai",
   wheelSkip: "Overslaan",
   wheelPlay: "Potje spelen",

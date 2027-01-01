@@ -15,7 +15,7 @@ export const cs = {
   },
   wheelNone: "Hrajte o roztočení",
   wheelDone: "Dnešní roztočení jsou vyčerpána",
-  wheelRule: "Dokončete hru — ať vyhrajete, nebo prohrajete — a získáte roztočení zdarma. Až {spins} denně. Automaty a tréninkové pyramidy se nepočítají.",
+  wheelRule: "Dokončete hru — ať vyhrajete, nebo prohrajete — a získáte roztočení zdarma. Až {spins} denně. Automaty, tréninkové pyramidy a úlohy se nepočítají.",
   wheelSpin: "Roztočit",
   wheelSkip: "Přeskočit",
   wheelPlay: "Zahrát si hru",

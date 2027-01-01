@@ -51,7 +51,6 @@ export const lv = {
   },
   disbandingOff: "Komanda {team} paliek",
   noticesSwitch: "Paziņojumi par komandām un vēstulēm",
-  noticesSwitchFirst: "Paziņojumi par komandām",
   eyeButton: "Atklāt kauliņu",
   eyePick: "Izvēlies cita spēlētāja kauliņu",
   eyeBack: "Atklāt spēlētāja {name} {nth}. kauliņu",

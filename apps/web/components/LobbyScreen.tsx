@@ -762,18 +762,18 @@ function useFriendNews(locale: Locale) {
   return { somebodyAsks, caller, letters, newLetters, online };
 }
 
-/** What stands on the way to one's friends. `name` is read aloud, and has the number and the dot in it. */
+/** What stands on the way to one's friends: `title` on a computer, `short` under a phone's plate. `name` is read aloud, and has the number and the dot in it. */
 function friendsSaid(words: FriendTexts, labels: AppStrings, { somebodyAsks, caller, letters, newLetters, online }: ReturnType<typeof useFriendNews>) {
-  const title = words("titleFirst");
+  const title = words("title");
   const said = [
     somebodyAsks ? words("somebodyAsks") : title,
     letters > 0 && newLetters,
     caller !== undefined && words("callsYou", { name: caller }),
     online > 0 && `${online} ${labels.mpOnlineCount}`
   ];
-  return { title, name: said.filter(Boolean).join(", "), reason: words("reasonFriends") };
+  return { title, short: words("tabFriends"), name: said.filter(Boolean).join(", "), reason: words("reasonFriends") };
 }
-const NOTHING_SAID = { title: undefined, name: "", reason: "" };
+const NOTHING_SAID = { title: undefined, short: undefined, name: "", reason: "" };
 
 /**
  * The way to one's friends: a button of the top bar, and on a phone, whose bar is full, a small plate. Both are on the
@@ -791,7 +791,7 @@ function FriendsButton({ place, labels, locale, isKnown, onOpen }: {
 }) {
   const words = useFriendWords(true, locale);
   const news = useFriendNews(locale);
-  const { title, name, reason } = words !== null && isKnown ? friendsSaid(words, labels, news) : NOTHING_SAID;
+  const { title, short, name, reason } = words !== null && isKnown ? friendsSaid(words, labels, news) : NOTHING_SAID;
   const button = { disabled: name === "", "data-dot": news.somebodyAsks || news.letters > 0 || news.caller !== undefined || undefined, onClick: () => onOpen(reason) };
   const sign = (
     <>
@@ -803,7 +803,7 @@ function FriendsButton({ place, labels, locale, isKnown, onOpen }: {
   return (
     <button {...button} className="lobbyPlate lobbyFriendsPlate" type="button" aria-label={name}>
       <span>{sign}</span>
-      <span>{title}</span>
+      <span>{short}</span>
     </button>
   );
 }

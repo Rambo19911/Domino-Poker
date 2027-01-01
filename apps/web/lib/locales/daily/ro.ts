@@ -15,7 +15,7 @@ export const ro = {
   },
   wheelNone: "Joacă pentru o rotire",
   wheelDone: "Ai folosit toate rotirile de azi",
-  wheelRule: "Termină o partidă, indiferent dacă pierzi sau câștigi, și primești o rotire gratuită. Până la {spins} pe zi. Sloturile și piramidele de antrenament nu contează.",
+  wheelRule: "Termină o partidă, indiferent dacă pierzi sau câștigi, și primești o rotire gratuită. Până la {spins} pe zi. Sloturile, piramidele de antrenament și enigmele nu contează.",
   wheelSpin: "Rotește",
   wheelSkip: "Omite",
   wheelPlay: "Joacă o partidă",

@@ -51,7 +51,6 @@ export const lt = {
   },
   disbandingOff: "Komanda „{team}“ lieka",
   noticesSwitch: "Pranešimai apie komandas ir žinutes",
-  noticesSwitchFirst: "Pranešimai apie komandas",
   eyeButton: "Atversti kauliuką",
   eyePick: "Pasirinkite kito žaidėjo kauliuką",
   eyeBack: "Atversti varžovo {name} kauliuką Nr. {nth}",

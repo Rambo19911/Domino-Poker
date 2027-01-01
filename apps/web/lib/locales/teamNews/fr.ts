@@ -46,7 +46,6 @@ export const fr = {
   },
   disbandingOff: "{team} continue",
   noticesSwitch: "Notifications d'équipe et de messages",
-  noticesSwitchFirst: "Notifications d'équipe",
   eyeButton: "Révéler une tuile",
   eyePick: "Choisissez une tuile d'un autre joueur",
   eyeBack: "Révéler la tuile {nth} de {name}",

@@ -14,7 +14,7 @@ export const pt = {
   },
   wheelNone: "Joga para ganhar uma rodada",
   wheelDone: "Todas as rodadas usadas hoje",
-  wheelRule: "Termina uma partida, ganhes ou percas, e recebe uma rodada grátis. Até {spins} por dia. Slots e pirâmides de treino não contam.",
+  wheelRule: "Termina uma partida, ganhes ou percas, e recebe uma rodada grátis. Até {spins} por dia. Slots, pirâmides de treino e enigmas não contam.",
   wheelSpin: "Rodar",
   wheelSkip: "Saltar",
   wheelPlay: "Jogar uma partida",

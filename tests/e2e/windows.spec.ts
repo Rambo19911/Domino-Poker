@@ -662,12 +662,12 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await look("friends-block", question);
     await escape(page, question);
     if (look.phone) await escape(page, card);
-    await more(words("titleFirst")).click();
+    await more(words("tabFriends")).click();
     await menu.getByRole("menuitem").click();
     const blocked = page.locator(".blockedDialog");
     await look("friends-blocked", blocked);
     await escape(page, blocked);
-    await friends.getByRole("button", { name: words("rulesFirst") }).click();
+    await friends.getByRole("button", { name: words("rules") }).click();
     const rules = page.locator(".rulesDialog");
     await look("friends-rules", rules);
     await escape(page, rules);
@@ -702,7 +702,7 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await friends.locator(".mpChatTranslateButton").first().click();
     await expect(friends.locator(".mpChatTranslation")).toBeVisible();
     await look("friends-letters-talk", friends, EVERY_THEME);
-    await friends.locator(".friendsHead").getByRole("button", { name: friendTexts(look.language as Locale)("rulesFirst") }).click();
+    await friends.locator(".friendsHead").getByRole("button", { name: friendTexts(look.language as Locale)("rules") }).click();
     const rules = page.locator(".rulesDialog");
     await expect(rules).toContainText(t("rulesTranslate"));
     await look("friends-rules-letters", rules);

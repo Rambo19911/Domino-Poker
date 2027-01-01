@@ -13,7 +13,7 @@ export const en = {
   },
   wheelNone: "Play for a spin",
   wheelDone: "All spins used today",
-  wheelRule: "Finish a game, win or lose, and get a free spin. Up to {spins} a day. Slots and practice pyramids do not count.",
+  wheelRule: "Finish a game, win or lose, and get a free spin. Up to {spins} a day. Slots, practice pyramids and puzzles do not count.",
   wheelSpin: "Spin",
   wheelSkip: "Skip",
   wheelPlay: "Play a game",

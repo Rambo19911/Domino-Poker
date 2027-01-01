@@ -56,7 +56,6 @@ export const be = {
   },
   disbandingOff: "Каманда {team} застаецца",
   noticesSwitch: "Апавяшчэнні пра каманды і лісты",
-  noticesSwitchFirst: "Апавяшчэнні пра каманды",
   eyeButton: "Адкрыць костку",
   eyePick: "Абярыце костку іншага гульца",
   eyeBack: "Адкрыць костку {nth} гульца {name}",

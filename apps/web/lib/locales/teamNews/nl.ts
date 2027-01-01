@@ -46,7 +46,6 @@ export const nl = {
   },
   disbandingOff: "{team} blijft",
   noticesSwitch: "Meldingen over teams en berichten",
-  noticesSwitchFirst: "Meldingen over teams",
   eyeButton: "Steen onthullen",
   eyePick: "Kies een steen van een andere speler",
   eyeBack: "Steen {nth} van {name} onthullen",

@@ -46,7 +46,6 @@ export const fi = {
   },
   disbandingOff: "{team} säilyy",
   noticesSwitch: "Joukkue- ja viesti-ilmoitukset",
-  noticesSwitchFirst: "Joukkueilmoitukset",
   eyeButton: "Avaa laatta",
   eyePick: "Valitse toisen pelaajan laatta",
   eyeBack: "Avaa pelaajan {name} laatta {nth}",

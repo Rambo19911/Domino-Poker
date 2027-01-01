@@ -14,7 +14,7 @@ export const de = {
   },
   wheelNone: "Spiele für einen Dreh",
   wheelDone: "Alle Drehs für heute verbraucht",
-  wheelRule: "Beende ein Spiel – egal ob Sieg oder Niederlage – und erhalte einen kostenlosen Dreh. Bis zu {spins} pro Tag. Slots und Übungspyramiden zählen nicht.",
+  wheelRule: "Beende ein Spiel – egal ob Sieg oder Niederlage – und erhalte einen kostenlosen Dreh. Bis zu {spins} pro Tag. Slots, Übungspyramiden und Rätsel zählen nicht.",
   wheelSpin: "Drehen",
   wheelSkip: "Überspringen",
   wheelPlay: "Spiel starten",

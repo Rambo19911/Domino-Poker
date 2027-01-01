@@ -12,7 +12,7 @@ import { card, dot, here, join, line, list, listsOf, names, news, onPhone, open,
 describe("who is in it", () => {
   it("are all friends, those online first and then by name, each with where they are", async () => {
     await open({ tells: [state(here("Carl", table("poker", 2)))] });
-    expect(screen.getByRole("dialog", { name: "Friends" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Friends and letters" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "3 of 100 friends" })).toBeTruthy();
     expect(names()).toEqual(["Carl", "Anna", "Ben"]);
     expect(["Carl", "Anna"].map((name) => [dot(name), line(name)])).toEqual([["Online", "Domino Poker, 2 of 4"], [undefined, undefined]]);
@@ -224,19 +224,19 @@ describe("the windows it leads to", () => {
     await open();
     fireEvent.click(card("Ben"));
     await settle();
-    expect(screen.queryByRole("dialog", { name: "Friends" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Friends and letters" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await settle();
-    expect(screen.getByRole("dialog", { name: "Friends" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Friends and letters" })).toBeTruthy();
     expect(document.activeElement).toBe(card("Ben"));
   });
 
   it("are the rules, with the numbers of the game", async () => {
     const { onClose } = await open();
-    fireEvent.click(screen.getByRole("button", { name: "How friends work" }));
-    const rules = screen.getByRole("dialog", { name: "How friends work" });
+    fireEvent.click(screen.getByRole("button", { name: "How friends and letters work" }));
+    const rules = screen.getByRole("dialog", { name: "How friends and letters work" });
     for (const said of ["within 30 days", "5,000 coins", "5 games on 3 different days, with at least one game online or in the league", "10,000 coins", "25,000 coins", "10 friends in 30 days", "a trophy for 25"]) expect(rules.textContent).toContain(said);
-    expect(rules.textContent).not.toMatch(/letter|\{/iu);
+    expect(rules.textContent).not.toMatch(/\{/u);
     fireEvent.click(within(rules).getByRole("button", { name: "Close" }));
     await settle();
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
@@ -294,7 +294,7 @@ describe("in another language", () => {
   it("says everything in it", async () => {
     await open({ locale: "lv", tells: [state(here("Anna", { kind: "private" }))] });
     const words = friendTexts("lv");
-    expect(screen.getByRole("dialog", { name: words("titleFirst") })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: words("title") })).toBeTruthy();
     expect(line("Anna")).toBe(words("inPrivateRoom"));
     expect(screen.getByRole("heading", { name: words("inviteFriend") })).toBeTruthy();
   });

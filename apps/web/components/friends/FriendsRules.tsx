@@ -15,7 +15,7 @@ const { inviteDays, inviteGames, inviteDaysPlayed, paidFriends, paidDays, hostSt
 export function FriendsRules({ audio, labels, words, letters, onClose }: { readonly audio: AudioSettings; readonly labels: AppStrings; readonly words: FriendTexts; readonly letters: LetterTexts | null; readonly onClose: () => void }) {
   const hasCoins = useAreCoinsPromised();
   return (
-    <RulesFrame audio={audio} labels={labels} title={words("rulesFirst")} onClose={onClose}>
+    <RulesFrame audio={audio} labels={labels} title={words("rules")} className="friendsRules" onClose={onClose}>
       <section className="rulesSection">
         <h3>{words("rulesInviteTitle")}</h3>
         {hasCoins ? (

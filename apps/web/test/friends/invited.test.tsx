@@ -229,7 +229,7 @@ describe("while no coins are given for it", () => {
     expect([own(), document.querySelector(".ownLinkCoins")]).toEqual([null, null]);
     expect(said()).toEqual([["Joao", "3 of 5 games", "1 of 3 days", "Online or league"], ["Waits", "5 of 5 games Done", "3 of 3 days Done", "Online or league Done"]]);
     expect(next()).toBe("The Host1 of 3 friends who play");
-    fireEvent.click(screen.getByRole("button", { name: "How friends work" }));
+    fireEvent.click(screen.getByRole("button", { name: "How friends and letters work" }));
     await settle();
     const rules = document.querySelector(".rulesDialog")!.textContent!;
     expect(rules).toContain("within 30 days, you are friends at once.");

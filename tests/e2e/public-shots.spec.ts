@@ -1,5 +1,5 @@
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { ANALYST_CONFIG, crestCode, crestSetting, CREST_SIZES, CRYSTAL_LEVELS, crystalLevel, league, parseCrest, seasonAt, TEAM_PRICE, TREE_STEPS, TROPHY_IDS, type AnalystWeek, type CrestDesign, type DailyRewards, type FriendLists, type InvitedFriends, type KeptChat, type MyTeam, type PublicLoadout, type PyramidDay, type ServerEvent, type social, type TeamTable } from "@domino-poker/shared";
+import { ANALYST_CONFIG, crestCode, crestSetting, CREST_SIZES, CRYSTAL_LEVELS, crystalLevel, league, parseCrest, seasonAt, TEAM_PRICE, TREE_STEPS, TROPHY_IDS, type AnalystWeek, type CrestDesign, type DailyRewards, type FriendLists, type InvitedFriends, type KeptChat, type Letters, type MetToday, type MyTeam, type PublicLoadout, type PyramidDay, type ServerEvent, type social, type Talk, type TeamTable } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
@@ -974,6 +974,50 @@ const [ASKS, ...INVITED] = ([["Kestrel", 11], ["Bram", 34], ["Nadia", 15]] as co
 /** The social line of a player with these friends. */
 const withFriends = (page: Page) => mockSocial(page, { online: FRIENDS.flatMap(({ person: { u }, place }) => (place === undefined ? [] : [{ u, friend: true, online: true, place }])) });
 
+/** What Ilze has written in her own language, with its translation, and who else has written or sat at the player's table today. */
+const LETTERS = (() => {
+  const letters = ([
+    [95, false, "Sveika! Paldies par spēli, pēdējais stiķis bija skaists."],
+    [88, true, "Thank you! I was sure you had no trump left."],
+    [84, false, "Man bija palicis viens."],
+    [21, false, "Vai šovakar uzspēlēsim vēlreiz? Pēc astoņiem esmu brīva."],
+    [12, true, "With pleasure. I will open a table at eight and call you."],
+    [4, false, "👍"]
+  ] as const).map(([minutes, mine, text], nth): social.Letter => ({ seq: nth + 1, at: WEDNESDAY - minutes * 60_000, mine, text }));
+  const talkWith = (name: string, last: social.ThreadRow["last"], unread = 0, state: social.ThreadRow["state"] = "open"): social.ThreadRow => ({ id: `talk-${name}`, with: [...FRIENDS.map(({ person }) => person), ASKS!, ...INVITED].find((each) => each.name === name)!, state, last, unread, readSeq: 1 });
+  const lastOf = (minutes: number, mine: boolean, text: string): social.ThreadRow["last"] => ({ at: WEDNESDAY - minutes * 60_000, mine, text });
+  const ilze = { ...talkWith("Ilze", letters.at(-1)!), readSeq: letters.length };
+  const list: Letters = {
+    requests: [talkWith("Kestrel", lastOf(36, false, "Good game! Shall we play again on Saturday?"), 1, "asks")],
+    threads: [ilze, talkWith("Aleks77", lastOf(52, false, "There is a free seat at my table"), 2), talkWith("Nora", lastOf(26 * 60, true, "See you in the league tomorrow")), talkWith("Viktor", lastOf(3 * 24 * 60, false, "Thank you for the espresso!"))],
+    from: "all"
+  };
+  return {
+    "/letters": list,
+    "/letters/met": { met: INVITED } satisfies MetToday,
+    [`/letters/with/${keyOf("Ilze")}`]: { thread: ilze, letters, may: "open" } satisfies Talk,
+    "/letters/read": { thread: ilze },
+    "/letters/translate": { translatedText: "Shall we play again tonight? I am free after eight." }
+  };
+})();
+
+test("README: the tab Letters, with a talk of two friends, one letter of it translated (letters)", async ({ page }) => {
+  await page.setViewportSize(WIDE);
+  await mockCup(page, STATES.notRegistered);
+  await withFriends(page);
+  const friends: FriendLists = { friends: FRIENDS.map(({ person }) => person), asked: [], asking: [], blocked: [], code: "K7QM2X" };
+  await serve(page, answers({ "/friends": friends, "/friends/invited": { invited: [], played: 0, own: null }, ...LETTERS }));
+  await page.goto("/");
+  await friendsOf(page).click();
+  const window = page.locator(".friendsDialog");
+  await window.getByRole("tab", { name: "Letters" }).click();
+  await window.locator(".ltThread").filter({ hasText: "Ilze" }).click();
+  await window.locator(".ltTalk [data-seq='4'] .mpChatTranslateButton").click();
+  await expect(window.locator(".mpChatTranslation")).toBeVisible();
+  await settle(page);
+  await page.screenshot({ path: `${dir}/letters.png` });
+});
+
 test("README: the window Friends of who came by a friend's link and invites friends in turn, with every amount", async ({ page }) => {
   await page.setViewportSize(WIDE);
   await mockCup(page, STATES.notRegistered);
@@ -983,7 +1027,7 @@ test("README: the window Friends of who came by a friend's link and invites frie
   const invited: InvitedFriends = { invited: [{ player: near!, games: 4, days: 2, online: true, state: "plays" }, { player: far!, games: 1, days: 1, online: false, state: "plays" }], played: 1, own: { games: 3, days: 2, online: true } };
   // Who has still to play for the bonus has played no more than that.
   const newcomer = { user: PLAYER, stats: { wins: 1, losses: 2, gamesPlayed: 3 }, rankBadge: null, balance: 12_400 };
-  await serve(page, answers({ "/auth/me": newcomer, "/teams/mine": outside(), "/friends": lists, "/friends/invited": invited }));
+  await serve(page, answers({ "/auth/me": newcomer, "/teams/mine": outside(), "/friends": lists, "/friends/invited": invited, ...LETTERS }));
   await page.goto("/");
   await friendsOf(page).click();
   const friends = page.locator(".friendsDialog");

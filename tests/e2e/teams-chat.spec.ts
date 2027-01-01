@@ -183,6 +183,26 @@ test.describe("the chat of a team", () => {
         expect(outside, "nothing reaches out of its column").toEqual([]);
       });
 
+  for (const size of [LAPTOP, PHONE])
+    test(`writes a line of several rows sign by sign where it will stand, each sign on the row of its word (${nameOf(size)})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      const { come } = await openChat(page, size, isIn(), { lines: twoHundred() as Line[], requests: [], readSeq: 200 });
+      const text = `${LONG_WORDS} Yes?`;
+      come(says(201, text));
+      await expect(row(page, 201).locator(".liveTextLetters")).toHaveText(text);
+      const now = await row(page, 201).evaluate((line) => {
+        const rows = (tops: readonly number[]) => new Set(tops.map((top) => Math.round(top / 11))).size;
+        const feed = line.closest(".talkFeed")!;
+        return {
+          words: new Set([...line.querySelector(".liveTextWords")!.getClientRects()].map(({ top }) => Math.round(top))).size,
+          signs: rows([...line.querySelectorAll<HTMLElement>(".liveTextLetters i")].map((sign) => sign.offsetTop - parseFloat(getComputedStyle(sign).top || "0"))),
+          left: Math.round(feed.scrollHeight - feed.clientHeight - feed.scrollTop)
+        };
+      });
+      expect(now.words, "the line has several rows").toBeGreaterThan(1);
+      expect(now).toEqual({ words: now.words, signs: now.words, left: 0 });
+    });
+
   test("opens a translation under its line, wherever that is, and the line stays under the finger", async ({ page }) => {
     const { posted } = await openChat(page, PHONE, isIn(), { lines: twoHundred().slice(0, 60) as Line[], requests: [], readSeq: 60 });
     for (const seq of [54, 60]) {

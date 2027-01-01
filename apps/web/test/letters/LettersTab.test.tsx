@@ -127,9 +127,9 @@ describe("while letters are switched off", () => {
     await open({ tells: [{ ...state(here("Ben")), unread: { letters: 3, requests: 1, team: 0, teamRequests: 0, friends: 0 } }] });
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByRole("button", { name: "Write to Ben" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Friends" }).className).not.toContain("srOnly");
-    fireEvent.click(screen.getByRole("button", { name: "How friends work" }));
-    expect(screen.getByRole("dialog", { name: "How friends work" }).textContent).not.toMatch(/letter/iu);
+    expect(screen.getByRole("heading", { name: "Friends and letters" }).className).not.toContain("srOnly");
+    fireEvent.click(screen.getByRole("button", { name: "How friends and letters work" }));
+    expect(within(screen.getByRole("dialog", { name: "How friends and letters work" })).getAllByRole("heading").map((each) => each.textContent!.trim())).toEqual(["How friends and letters work", "Inviting friends"]);
     expect(post.sent).toEqual([]);
   });
 
@@ -279,8 +279,8 @@ describe("a talk", () => {
     server.off = ["privateTranslate"];
     await openLetters();
     expect(pane()!.querySelector(".mpChatTranslateButton")).toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: "How friends work" })[0]!);
-    const rules = screen.getByRole("dialog", { name: "How friends work" }).textContent!;
+    fireEvent.click(screen.getAllByRole("button", { name: "How friends and letters work" })[0]!);
+    const rules = screen.getByRole("dialog", { name: "How friends and letters work" }).textContent!;
     expect([rules.includes("90 days"), rules.includes("Google")]).toEqual([true, false]);
   });
 
@@ -635,8 +635,8 @@ describe("the choice who may write", () => {
   it("has the rules beside it, for they alone say who everybody is", async () => {
     await openLetters();
     const beside = screen.getByRole("radiogroup").parentElement!;
-    fireEvent.click(within(beside).getByRole("button", { name: "How friends work" }));
-    expect(screen.getByRole("dialog", { name: "How friends work" }).textContent).toContain("last 24 hours");
+    fireEvent.click(within(beside).getByRole("button", { name: "How friends and letters work" }));
+    expect(screen.getByRole("dialog", { name: "How friends and letters work" }).textContent).toContain("last 24 hours");
   });
 });
 
@@ -797,8 +797,8 @@ describe("the people of today's tables", () => {
 describe("the rules", () => {
   it("say who can write, how long letters are kept and what a translation does, with the numbers of the game", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "How friends work" }));
-    const rules = screen.getByRole("dialog", { name: "How friends work" });
+    fireEvent.click(screen.getByRole("button", { name: "How friends and letters work" }));
+    const rules = screen.getByRole("dialog", { name: "How friends and letters work" });
     for (const words of ["last 24 hours", "up to 10 requests a day", "after 90 days", "its last 20", "sent to Google"]) expect(rules.textContent).toContain(words);
     expect(rules.textContent).not.toMatch(/\{/u);
   });

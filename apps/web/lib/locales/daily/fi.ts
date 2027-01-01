@@ -14,7 +14,7 @@ export const fi = {
   },
   wheelNone: "Pelaa saadaksesi pyöräytyksen",
   wheelDone: "Päivän pyöräytykset käytetty",
-  wheelRule: "Pelaa peli loppuun, voititpa tai hävisit, ja saat ilmaisen pyöräytyksen. Enintään {spins} päivässä. Kolikkopeliä ja harjoituspyramideja ei lasketa.",
+  wheelRule: "Pelaa peli loppuun, voititpa tai hävisit, ja saat ilmaisen pyöräytyksen. Enintään {spins} päivässä. Kolikkopeliä, harjoituspyramideja ja pulmia ei lasketa.",
   wheelSpin: "Pyöräytä",
   wheelSkip: "Ohita",
   wheelPlay: "Pelaa peli",

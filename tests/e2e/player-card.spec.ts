@@ -103,7 +103,8 @@ async function openProfile(page: Page, size: { readonly width: number; readonly 
   await page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "card-e2e-token"));
   await page.route(
     (url) => Number(url.port) === serverPort,
-    (route) => {
+    async (route) => {
+      if (account.broken) account.broken = !(await isMended(page));
       const request = route.request();
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
       const path = new URL(request.url()).pathname;
@@ -121,6 +122,13 @@ async function openProfile(page: Page, size: { readonly width: number; readonly 
   }).toPass({ timeout: 20_000 });
   return profile;
 }
+
+/** The lobby asks for the card by itself too: the server answers again from the press on "Try again" on, and not before it. */
+const mendWithPress = (page: Page): Promise<void> =>
+  page.evaluate(() => document.addEventListener("click", ({ target }) => {
+    if ((target as Element).closest(".cardFailed button") !== null) document.documentElement.dataset.mended = "";
+  }, true));
+const isMended = (page: Page): Promise<boolean> => page.evaluate(() => document.documentElement.dataset.mended !== undefined);
 
 async function openCard(page: Page, size: { readonly width: number; readonly height: number }, account: Account, language: keyof typeof WORDS = "en"): Promise<Locator> {
   const profile = await openProfile(page, size, account, language);
@@ -233,7 +241,7 @@ for (const size of SIZES) {
       await expect(card.getByRole("alert")).toContainText(words.failed);
       expect(await cutOff(card)).toEqual([]);
       await shoot(page, `failed-${language}`, size);
-      account.broken = false;
+      await mendWithPress(page);
       await card.getByRole("alert").getByRole("button").click();
       await expect(card.getByRole("heading")).toHaveText("Marta");
       expect(await card.evaluate((element) => element.contains(document.activeElement))).toBe(true);

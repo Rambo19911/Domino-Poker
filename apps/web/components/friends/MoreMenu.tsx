@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useMenuInList } from "../../lib/friends/useSteadyOrder";
@@ -60,13 +60,10 @@ interface MenuProps extends MoreMenuProps {
 
 function Menu({ label, items, room, place, playClick, onClose, onLeave }: MenuProps) {
   const menu = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    standBy(menu.current!, place.current!.getBoundingClientRect(), room.getBoundingClientRect());
-    menu.current!.querySelector("button")?.focus({ preventScroll: true });
-  }, [room, place]);
+  const hasParted = useStanding(menu, { room, place });
   useMenuInList();
   useKeys(menu, onClose);
-  useLeaving(menu, { room, place, onClose, onLeave });
+  useLeaving(menu, { room, place, hasParted, onClose, onLeave });
 
   return (
     <div ref={menu} className="moreMenuItems glass" role="menu" aria-label={label} data-frame="off">
@@ -91,15 +88,46 @@ function Menu({ label, items, room, place, playClick, onClose, onLeave }: MenuPr
   );
 }
 
-/** Under its button, or over it where the window ends. */
-function standBy(menu: HTMLElement, button: DOMRect, room: DOMRect): void {
-  const under = button.bottom - room.top + GAP;
-  const isLow = under + menu.offsetHeight + GAP > room.height;
-  menu.style.top = `${isLow ? button.top - room.top - menu.offsetHeight - GAP : under}px`;
-  menu.style.right = `${room.right - button.right}px`;
+type MenuRef = { readonly current: HTMLElement | null };
+
+/**
+ * Keeps the menu by its button, also when the window gets another size under it: a card can load while its menu is open.
+ * Returns whether the button has gone from the menu since.
+ */
+function useStanding(menu: MenuRef, { room, place }: Pick<MenuProps, "room" | "place">): () => boolean {
+  const stood = useRef({ apart: 0, height: 0 });
+  const now = useCallback(() => {
+    const [own, button, around] = [menu.current!, place.current!, room].map((each) => each.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
+    return { apart: own.top - button.top, height: around.height };
+  }, [menu, room, place]);
+  const stand = useCallback((): void => {
+    standBy(menu.current!, place.current!, room);
+    stood.current = now();
+  }, [menu, room, place, now]);
+  useLayoutEffect(() => {
+    stand();
+    menu.current!.querySelector("button")?.focus({ preventScroll: true });
+    const sizes = new ResizeObserver(stand);
+    sizes.observe(room);
+    return () => sizes.disconnect();
+  }, [menu, room, stand]);
+  return useCallback(() => {
+    // The browser tells of a scroll before it tells of the new size the scroll came from.
+    if (now().height !== stood.current.height) stand();
+    return Math.abs(now().apart - stood.current.apart) >= 1;
+  }, [now, stand]);
 }
 
-type MenuRef = { readonly current: HTMLElement | null };
+/** Under its button, or over it where the window ends. */
+function standBy(menu: HTMLElement, place: HTMLElement, room: Element): void {
+  // Left where it was, it could hang out of a window that is lower now, and the browser would have scrolled that to it.
+  menu.style.top = "0";
+  const [around, button] = [room.getBoundingClientRect(), place.getBoundingClientRect()];
+  const under = button.bottom - around.top + GAP;
+  const isLow = under + menu.offsetHeight + GAP > around.height;
+  menu.style.top = `${isLow ? button.top - around.top - menu.offsetHeight - GAP : under}px`;
+  menu.style.right = `${around.right - button.right}px`;
+}
 
 /** What the keys do while the menu is open. */
 function useKeys(menu: MenuRef, onClose: () => void): void {
@@ -120,7 +148,7 @@ function useKeys(menu: MenuRef, onClose: () => void): void {
 }
 
 /** A press beside the menu closes it, and so does whatever moves its button away. */
-function useLeaving(menu: MenuRef, { room, place, onClose, onLeave }: Pick<MenuProps, "room" | "place" | "onClose" | "onLeave">): void {
+function useLeaving(menu: MenuRef, { room, place, hasParted, onClose, onLeave }: Pick<MenuProps, "room" | "place" | "onClose" | "onLeave"> & { readonly hasParted: () => boolean }): void {
   const close = useLatest(onClose);
   const leave = useLatest(onLeave);
   useEffect(() => {
@@ -128,16 +156,18 @@ function useLeaving(menu: MenuRef, { room, place, onClose, onLeave }: Pick<MenuP
       const to = event.target as Node;
       if (!menu.current!.contains(to) && !place.current!.contains(to)) leave.current();
     };
-    const move = (): void => close.current();
+    const resize = (): void => close.current();
+    // A scroll is told a frame late, and also when nothing by the button has moved.
+    const scroll = (): void => void (hasParted() && close.current());
     document.addEventListener("pointerdown", press, true);
-    room.addEventListener("scroll", move, true);
-    window.addEventListener("resize", move);
+    room.addEventListener("scroll", scroll, true);
+    window.addEventListener("resize", resize);
     return () => {
       document.removeEventListener("pointerdown", press, true);
-      room.removeEventListener("scroll", move, true);
-      window.removeEventListener("resize", move);
+      room.removeEventListener("scroll", scroll, true);
+      window.removeEventListener("resize", resize);
     };
-  }, [menu, room, place, close, leave]);
+  }, [menu, room, place, hasParted, close, leave]);
 }
 
 /** What was given last, for listeners that stay. */

@@ -65,7 +65,7 @@ describe("the effects of the tables, in the settings", () => {
   });
 
   it("end with the stickers and gifts of the others, a switch of its own and the one of the table's menu, with the notices and with the seasons", () => {
-    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Notices about teams", "Seasons"]);
+    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Notices about teams and letters", "Seasons"]);
     expect(control("Stickers and gifts").checked).toBe(true);
     press("Table effects");
     expect(control("Stickers and gifts").disabled).toBe(false);
@@ -85,21 +85,25 @@ describe("the effects of the tables, in the settings", () => {
 
 describe("the switch of the notices, in the settings", () => {
   it("is on, is a choice of this device, and hangs on no other", () => {
-    expect(control("Notices about teams").checked).toBe(true);
-    press("Notices about teams");
-    expect([control("Notices about teams").checked, noticesShown.on(), localStorage.getItem("domino-poker-notices")]).toEqual([false, false, "off"]);
+    expect(control("Notices about teams and letters").checked).toBe(true);
+    press("Notices about teams and letters");
+    expect([control("Notices about teams and letters").checked, noticesShown.on(), localStorage.getItem("domino-poker-notices")]).toEqual([false, false, "off"]);
     expect(click).toHaveBeenCalledTimes(1);
     press("Table effects");
-    press("Notices about teams");
-    expect([noticesShown.on(), control("Notices about teams").disabled]).toEqual([true, false]);
+    press("Notices about teams and letters");
+    expect([noticesShown.on(), control("Notices about teams and letters").disabled]).toEqual([true, false]);
   });
 
-  it("is not there while Teams is switched off for everybody: there is nothing to turn off", async () => {
+  it.each([
+    { off: ["teams"], isThere: true },
+    { off: ["letters"], isThere: true },
+    { off: ["teams", "letters"], isThere: false }
+  ] as const)("is there while a part that tells by notices is on ($off switched off for everybody)", async ({ off, isThere }) => {
     cleanup();
-    const board = new SwitchBoard(async () => ["teams"]);
+    const board = new SwitchBoard(async () => [...off]);
     await board.ask();
     await open(board);
-    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Seasons"]);
+    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", ...(isThere ? ["Notices about teams and letters"] : []), "Seasons"]);
   });
 });
 
@@ -118,12 +122,12 @@ describe("the switch of the seasons, in the settings", () => {
 
   it("is not there while no season is ready", async () => {
     await openWith();
-    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Notices about teams"]);
+    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Notices about teams and letters"]);
   });
 
   it("comes last once one is, is on, and is a choice of this device", async () => {
     await openWith("winter");
-    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Notices about teams", "Seasons"]);
+    expect(names()).toEqual(["Show all tiles the same", "Table effects", "Screen shake", "Stickers and gifts", "Notices about teams and letters", "Seasons"]);
     expect(control("Seasons").checked).toBe(true);
     press("Seasons");
     expect([control("Seasons").checked, seasonsShown.on(), localStorage.getItem("domino-poker-seasons")]).toEqual([false, false, "off"]);

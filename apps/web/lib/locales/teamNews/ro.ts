@@ -51,7 +51,6 @@ export const ro = {
   },
   disbandingOff: "{team} rămâne",
   noticesSwitch: "Notificări pentru echipe și mesaje",
-  noticesSwitchFirst: "Notificări pentru echipe",
   eyeButton: "Dezvăluie o piesă",
   eyePick: "Alege o piesă a altui jucător",
   eyeBack: "Dezvăluie piesa {nth} a jucătorului {name}",

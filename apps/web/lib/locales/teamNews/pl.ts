@@ -56,7 +56,6 @@ export const pl = {
   },
   disbandingOff: "Drużyna {team} zostaje",
   noticesSwitch: "Powiadomienia o drużynach i wiadomościach",
-  noticesSwitchFirst: "Powiadomienia o drużynach",
   eyeButton: "Odkryj kostkę",
   eyePick: "Wybierz kostkę innego gracza",
   eyeBack: "Odkryj kostkę nr {nth} gracza {name}",
