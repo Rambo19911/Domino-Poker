@@ -1,5 +1,5 @@
 import { CRYSTAL_BONUSES, TEAM_CONFIG, type KeptChat, type PublicKey, type social } from "@domino-poker/shared";
-import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { DEFAULT_GLASS_SETTINGS, GLASS_CHANGE_EVENT, GLASS_SETTINGS_KEY, glassCss } from "../../apps/web/lib/glass/settings";
 import { getAppStrings, type Locale } from "../../apps/web/lib/i18n";
@@ -11,6 +11,7 @@ import { LAPTOP, PHONE, playServer, wear } from "./decor-parts";
 import { overlapsOf } from "./lobby-parts";
 import { serverPort } from "./ports";
 import { readings, type Reading } from "./readable";
+import { test } from "./strong-computer";
 
 // The chat of a team in the hall: 200 lines on every screen, what stands beside what in a line, and that it is read in
 // every look. The server is played by the test; three members who write to each other on the real one are in teams.spec.ts.

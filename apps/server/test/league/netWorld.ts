@@ -8,7 +8,7 @@ import type { LeagueTableOutcome, LeagueTableView } from "../../src/league/Leagu
 import type { GatewayConnection } from "../../src/net/GatewayConnection.js";
 import type { GatewayExtension } from "../../src/net/GatewayExtension.js";
 import { CoreMessageRouter } from "../../src/net/messageRouter.js";
-import { WebSocketGateway } from "../../src/net/WebSocketGateway.js";
+import { WebSocketGateway, type MessageBudget } from "../../src/net/WebSocketGateway.js";
 import { RoomManager } from "../../src/rooms/RoomManager.js";
 import { FakeClock } from "../cup/fakeClock.js";
 import { publicKeyOf } from "../cup/keys.js";
@@ -20,14 +20,18 @@ export type LeagueFrame = league.ServerMessage;
 export type TableFrame = Extract<LeagueFrame, { type: "LEAGUE_TABLE" }>;
 export type ErrorFrame = Extract<LeagueFrame, { type: "LEAGUE_ERROR" }>;
 
-/** The games' gateway with the league on it, as `index.ts` puts them together. A token is the account's id and name. */
-export function gatewayWith(extension: GatewayExtension, clock: () => number): WebSocketGateway {
+/**
+ * The games' gateway with the league on it, as `index.ts` puts them together. A token is the account's id and name.
+ * `messageBudget`: for a page that plays faster than anybody can; what is beyond it is dropped without an answer.
+ */
+export function gatewayWith(extension: GatewayExtension, clock: () => number, messageBudget?: MessageBudget): WebSocketGateway {
   const displayIds = new DisplayIdRegistry();
   const router = new CoreMessageRouter({ rooms: new RoomManager({ clock, displayIds }), chat: new LobbyChat({ clock }) });
   const gateway = new WebSocketGateway({
     clock,
     displayIds,
     router,
+    ...(messageBudget === undefined ? {} : { messageBudget }),
     resolveAuth: async (token) => ({ userId: token, publicKey: publicKeyOf(token), username: `Name of ${token}`, avatar: "avatar-01", title: "student" })
   });
   gateway.attach(extension);

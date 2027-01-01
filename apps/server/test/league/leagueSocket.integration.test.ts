@@ -85,7 +85,7 @@ describeIfPostgres("the league over a real socket (real PostgreSQL)", () => {
       eyeOwners: async () => new Map([["ann", "her team"]]),
       listOwnedItems: async (userId) => (userId === "ann" ? ["bot.sage.the-sage"] : [])
     })!;
-    const gateway = gatewayWith(mounted.extension, () => Date.now());
+    const gateway = gatewayWith(mounted.extension, () => Date.now(), { burst: 10_000, refillPerSecond: 10_000, closeAfterRejected: 100 });
     const server = createHealthHttpServer();
     const sockets = attachWebSocketGateway(server, gateway);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
