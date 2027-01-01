@@ -18,7 +18,7 @@
    WebSocket / cita-domēna pieprasījumi netiek skarti. `activate` izdzēš VISUS
    iepriekšējo versiju kešus, tāpēc CACHE versija jāpalielina laidienos, kas maina
    kešotos aktīvus (statisks SW nevar pats atvasināt build id). */
-const CACHE = "domino-poker-v10.3";
+const CACHE = "domino-poker-v10.4";
 // Each release would send all of these to every player again. A folder that is new in this list
 // takes along what was kept of it.
 const HEAVY = "domino-poker-heavy";
