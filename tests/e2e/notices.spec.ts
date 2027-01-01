@@ -85,6 +85,11 @@ const joined = (): social.ServerMessage => ({
   unread: { team: 1, teamRequests: 0 }
 });
 
+const letterOf = (name: string): social.ServerMessage => {
+  const last = { at: Date.now(), mine: false, text: "Nobody else may read this" };
+  return { type: "SOCIAL_LETTER", letter: { seq: (seq += 1), ...last }, thread: { id: `talk-${name}`, with: person(name), state: "asks", last, unread: 1, readSeq: 0 }, notice: true, unread: { letters: 0, requests: 1 } };
+};
+
 /** It is there until the test is done with it. */
 const STAYS = ".notice { animation: none !important }";
 /** It stands at the beginning of its time, which goes on by the test alone. */
@@ -98,10 +103,10 @@ async function inTeam(page: Page, size: Size): Promise<SocialMock> {
   return mockSocial(page);
 }
 
-/** Something happens in the team, until the page tells it: before it knows whose it is, it tells nobody. */
-const tellUntilSeen = (page: Page, { tell }: SocialMock): Promise<void> =>
+/** Something happens, in the team if nothing else is said, until the page tells it: before it knows whose it is, it tells nobody. */
+const tellUntilSeen = (page: Page, { tell }: SocialMock, news: () => social.ServerMessage = joined): Promise<void> =>
   expect(async () => {
-    tell(joined());
+    tell(news());
     await expect(notice(page)).toBeVisible({ timeout: 1_500 });
   }).toPass();
 
@@ -186,6 +191,26 @@ test("a button that lies under it does its work", async ({ page }) => {
   await page.locator(".lobbyNewsButton").click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(notice(page)).toBeVisible();
+});
+
+test("who has sent a letter stands there beside their face, and the longest name is cut, not the words", async ({ page }) => {
+  const social = await inTeam(page, LAPTOP);
+  await at("/")(page);
+  await page.addStyleTag({ content: STAYS });
+  await tellUntilSeen(page, social, () => letterOf("W".repeat(20)));
+  await expect(notice(page)).toContainText("sent you a letter");
+  await expect(page.locator("body")).not.toContainText("Nobody else");
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await expect.poll(() => notice(page).boundingBox()).toEqual(standsAt(size));
+    const face = (await notice(page).locator("img").boundingBox())!;
+    const words = (await notice(page).locator("p").boundingBox())!;
+    const { x, width, y, height } = standsAt(size);
+    expect([face.width, face.height]).toEqual([40, 40]);
+    expect(words.x).toBeGreaterThan(face.x + face.width);
+    expect(words.x + words.width).toBeLessThan(x + width);
+    expect([words.y > y, words.y + words.height < y + height]).toEqual([true, true]);
+  }
 });
 
 test("while an update is told it stands as far under its bar", async ({ page }) => {

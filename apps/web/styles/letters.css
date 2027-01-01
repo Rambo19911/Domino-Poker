@@ -417,6 +417,16 @@
   padding: 9px 0 9px 14px;
 }
 
+/* While a letter is written sign by sign, the signs lie over its words, line for line: so the words are a box, as wide as
+   their longest line. Signs that stand alone are wider by a fraction of a pixel, and the last one must not go under the others. */
+.ltTalk .talkWords > [data-writing] {
+  display: inline-block;
+}
+
+.ltTalk .liveTextLetters {
+  right: -1px;
+}
+
 .ltTalk .talkHead > time {
   z-index: 0;
   grid-area: 1 / 2;
@@ -455,6 +465,20 @@
     --talk-time: 13px;
     --talk-row: 24px;
   }
+}
+
+/* The first letter to somebody, as it flies off (lib/effects/sendLetter.ts): the paper of the contact form, in the middle
+   of the talk. */
+.writtenLetter {
+  position: fixed;
+  box-sizing: border-box;
+  width: 380px;
+  transform: translate(-50%, -50%);
+}
+
+.writtenLetter textarea {
+  min-height: 78px;
+  max-height: 312px;
 }
 
 /* A window no wider than a tablet: the letters need the room more than the list. */

@@ -5,11 +5,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 
 import { whereWords } from "../../lib/friends/places";
 import { useViewer } from "../../lib/friends/viewer";
+import { sendWords } from "../../lib/effects/sendLetter";
 import { footOf, type Foot } from "../../lib/letters/footOf";
 import type { ReportedTalk } from "../../lib/letters/openedTalk";
 import { notSentText } from "../../lib/letters/refusals";
 import { TalkOfTwo } from "../../lib/letters/TalkOfTwo";
 import type { LetterTexts } from "../../lib/letters/texts";
+import { useTalkOnScreen } from "../../lib/notices/talkOnScreen";
 import { accountOf } from "../../lib/profile/player";
 import { avatarUrl } from "../../lib/auth/avatarUrl";
 import { useSocial, useSocialNews } from "../../lib/social/useSocial";
@@ -43,6 +45,7 @@ export interface TalkPaneProps {
 export function TalkPane({ token, person, thread, toWrite, t, ways, onBack, onGone, onReport }: TalkPaneProps) {
   const { labels, locale, isPhone, playClick } = ways;
   const { talk, now } = useTalk(token, person, thread, onGone);
+  useTalkOnScreen(person.u);
   const foot = footOf(now);
   const pane = useFirstFocus(isPhone, toWrite);
   useFocusAtFoot(pane, foot, isPhone);
@@ -52,8 +55,12 @@ export function TalkPane({ token, person, thread, toWrite, t, ways, onBack, onGo
     [t, person.name]
   );
   const send = async (text: string, id: string): Promise<string | null> => {
+    const { letters, threadId } = talk.get();
+    const isFirst = letters !== null && threadId === null;
     const why = await talk.say(text, id);
-    return why === null ? null : notSentText(why, person.name, t);
+    if (why !== null) return notSentText(why, person.name, t);
+    if (isFirst && pane.current !== null) void sendWords(text, pane.current);
+    return null;
   };
   const askAgain = (): void => {
     playClick();

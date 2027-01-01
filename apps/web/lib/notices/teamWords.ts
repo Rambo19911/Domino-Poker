@@ -4,7 +4,7 @@ import type { Locale } from "../i18n";
 import { levelWords } from "../teams/newLevel";
 import type { TeamNewsTexts } from "../teams/newsTexts";
 import { formatNumber } from "../text/format";
-import type { Part, Sentence } from "./NoticeQueue";
+import type { News, Part, Sentence } from "./NoticeQueue";
 
 export interface Reader {
   readonly t: TeamNewsTexts;
@@ -40,8 +40,12 @@ const aboutCoins = (key: "asksFor" | "received" | "invested", amount: number, na
 const received = (amount: number): Say => own(aboutCoins("received", amount));
 const aboutMe = (key: "declined" | "expired" | "youAreLeader"): Say => own(({ t }) => [t(key)]);
 
+/** Who has written the player a letter. */
+export const sayLetter = (t: TeamNewsTexts, name: string): Sentence => sentence(t("sentLetter", { name: NAME }), name);
+
+const MANY = { teams: "newInTeams", letters: "newLetters", all: "newOfAll" } as const;
 /** So many of them at once. */
-export const sayMany = (count: number): Say => ({ t }) => t("newInTeams", { count }).split(/(\d+)/u).flatMap((part, nth) => (part === "" ? [] : [nth % 2 === 1 ? { is: "count", text: part } : part]));
+export const sayMany = (t: TeamNewsTexts): News["many"] => (count, about) => t(MANY[about], { count }).split(/(\d+)/u).flatMap((part, nth) => (part === "" ? [] : [nth % 2 === 1 ? { is: "count", text: part } : part]));
 
 type Kind = social.TeamLineKind;
 type Line<K extends Kind = Kind> = { readonly [P in K]: Extract<social.TeamLine, { readonly kind: P }> }[K];

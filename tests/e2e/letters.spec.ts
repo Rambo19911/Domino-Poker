@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { LETTERS_CONFIG, type FriendLists, type Letters, type PublicKey, type social, type Talk } from "@domino-poker/shared";
 
 import { friendTexts } from "../../apps/web/lib/friends/texts";
@@ -12,6 +12,7 @@ import { newcomer } from "./newcomer";
 import { serverPort } from "./ports";
 import { pressUntil } from "./press-until";
 import { mockSocial } from "./social-mocks";
+import { test } from "./strong-computer";
 
 // The tab Letters of the window Friends: two people with accounts on the real server, each in a browser of their own, and
 // how the tab stands on a phone in every language. Nobody translates here for real: the test does it.
@@ -98,11 +99,12 @@ const write = ({ token }: Account, to: Account, text: string) => asked(token, "/
 interface Visitor {
   readonly token: string;
   readonly size?: { readonly width: number; readonly height: number };
+  readonly motion?: "reduce" | "no-preference";
 }
 
 /** A browser of their own; an error on its page fails the test. `before`: what is set up before the page is opened. */
-async function visit(browser: Browser, { token, size = COMPUTER }: Visitor, before?: (page: Page) => Promise<unknown>): Promise<Page> {
-  const context = await browser.newContext({ viewport: size, reducedMotion: "reduce" });
+async function visit(browser: Browser, { token, size = COMPUTER, motion = "reduce" }: Visitor, before?: (page: Page) => Promise<unknown>): Promise<Page> {
+  const context = await browser.newContext({ viewport: size, reducedMotion: motion });
   await context.addInitScript((mine) => window.localStorage.setItem("domino-poker-auth-token", mine), token);
   const page = await context.newPage();
   page.on("pageerror", (error) => {
@@ -120,6 +122,12 @@ const talk = (page: Page) => friends(page).locator(".ltTalk[aria-label]");
 const letters = (page: Page) => talk(page).locator("[data-seq]");
 const field = (page: Page) => talk(page).locator("input");
 const foot = (page: Page) => talk(page).locator(".ltFoot");
+/** One letter goes after another: pressed while the one before is on its way, it stays in the field. */
+async function send(page: Page, text: string): Promise<void> {
+  await expect(talk(page).locator(".mpChatSend")).toHaveAttribute("aria-busy", "false");
+  await field(page).fill(text);
+  await field(page).press("Enter");
+}
 const requests = (page: Page) => friends(page).getByRole("region", { name: "Requests" });
 
 async function openFriends(page: Page): Promise<void> {
@@ -288,6 +296,96 @@ test("who is declined, reported and blocked reads nothing of it, and who chose t
   await bens.reload();
   await openLetters(bens);
   await expect(choice.getByRole("radio", { name: "Nobody" })).toBeChecked();
+});
+
+/** From now on, also after the page is loaded anew, each thing of this class that comes onto the page is written down, for it may be gone before a test looks. */
+async function noteAll(page: Page, name: string): Promise<() => Promise<readonly string[]>> {
+  await page.addInitScript((className) => {
+    const come: string[] = [];
+    Object.assign(window, { [`all-${className}`]: come });
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes)
+        for (const node of addedNodes) if (node instanceof HTMLElement) for (const one of [node, ...node.querySelectorAll<HTMLElement>("*")]) if (one.classList.contains(className)) come.push(one.textContent!);
+    }).observe(document, { childList: true, subtree: true });
+  }, name);
+  return () => page.evaluate((className) => (window as unknown as Record<string, readonly string[]>)[`all-${className}`]!, name);
+}
+
+test("a letter is told wherever the player is, but not in its own talk; what came while they were away is told by the dot", async ({ browser }) => {
+  const [anna, ben] = await twoFriends();
+  const TOLD = `${anna.name} sent you a letter`;
+  let told = async (): Promise<readonly string[]> => [];
+  const page = await visit(browser, { token: ben.token }, async (opened) => void (told = await noteAll(opened, "notice")));
+  const button = friendsOf(page);
+  await expect(button).toHaveAccessibleName(/^Friends/u);
+  // The page hears of a letter once its line is open: Anna is then known to be away, and the button has said so.
+  await expect(async () => {
+    await write(anna, ben, "Nobody else reads this");
+    await expect.poll(told, { timeout: 3_000 }).not.toEqual([]);
+  }).toPass();
+  expect(new Set(await told())).toEqual(new Set([TOLD]));
+  await expect(button).toHaveAttribute("data-dot", "true");
+  await expect(button).toHaveAccessibleName(/^Friends, \d+ new letters?/u);
+
+  await openFriends(page);
+  const before = (await told()).length;
+  await write(anna, ben, "While the friends are open");
+  await expect.poll(async () => (await told()).length).toBe(before + 1);
+
+  await tab(page, "en").click();
+  await expect(letters(page).last()).toContainText("While the friends are open");
+  await write(anna, ben, "In the talk");
+  await expect(letters(page).last()).toContainText("In the talk");
+  await friends(page).getByRole("button", { name: "Close" }).click();
+  await expect(button).not.toHaveAttribute("data-dot", /./u);
+  expect(await told(), "what is read in its talk is told nowhere else").toHaveLength(before + 1);
+
+  await page.close();
+  await write(anna, ben, "While you were away");
+  const back = await visit(browser, { token: ben.token }, async (opened) => void (told = await noteAll(opened, "notice")));
+  await expect(friendsOf(back)).toHaveAttribute("data-dot", "true");
+  await expect(friendsOf(back)).toHaveAccessibleName("Friends, 1 new letter");
+  expect(await told()).toEqual([]);
+});
+
+for (const [how, motion] of [["the sheet of the first letter to somebody flies off, and the second one slides in among the letters", "no-preference"], ["with less motion no sheet flies and nothing slides", "reduce"]] as const)
+  test(how, async ({ browser }) => {
+    const moves = motion === "no-preference";
+    const [anna, ben] = await twoFriends();
+    let flown = async (): Promise<readonly string[]> => [];
+    const page = await visit(browser, { token: anna.token, motion }, async (opened) => void (flown = await noteAll(opened, "sentLetter")));
+    await openFriends(page);
+    await friends(page).getByRole("button", { name: `Write to ${ben.name}`, exact: true }).click();
+    await expect(talk(page).locator(".decor, .emptyPlace, .talkFeed").first()).toBeVisible();
+    for (const [text, sheets] of [["Shall we play at eight?", 1], ["Or at nine?", 1]] as const) {
+      await send(page, text);
+      await expect(letters(page).last()).toContainText(text);
+      await expect.poll(async () => (await flown()).length).toBe(moves ? sheets : 0);
+      expect(await letters(page).last().evaluate((row) => getComputedStyle(row).animationName)).toBe("chatLineIn");
+      expect(await letters(page).last().evaluate((row) => parseFloat(getComputedStyle(row).animationDuration) > 0.05)).toBe(moves);
+    }
+    await expect(page.locator(".sentLetter")).toHaveCount(0);
+  });
+
+test("while it is written sign by sign a letter stands where it will stand, each sign on the line of its word", async ({ browser }) => {
+  const [anna, ben] = await twoFriends();
+  const page = await visit(browser, { token: anna.token, motion: "no-preference", size: PHONE });
+  await openFriends(page);
+  await friends(page).getByRole("button", { name: `Write to ${ben.name}`, exact: true }).click();
+  await expect(talk(page).locator(".talkFeed")).toBeVisible();
+  /** How high the words and the signs over them are, in lines, and how far the talk can be scrolled. */
+  const now = () =>
+    letters(page).last().evaluate((row) => {
+      const lines = (part: Element | null) => part && new Set([...part.getClientRects()].map(({ top }) => Math.round(top))).size;
+      const signs = [...row.querySelectorAll<HTMLElement>(".liveTextLetters i")].map((sign) => sign.offsetTop - parseFloat(getComputedStyle(sign).top || "0"));
+      const feed = row.closest(".talkFeed")!;
+      return { words: lines(row.querySelector(".liveTextWords")), signs: new Set(signs.map((top) => Math.round(top / 11))).size, further: feed.scrollHeight - feed.clientHeight };
+    });
+  for (const [text, lines] of [["Shall we play at eight?", 1], ["Good evening! Shall we play at eight, or is nine better for you? Yes?", 3]] as const) {
+    await send(page, text);
+    await expect(letters(page).last().locator(".liveTextLetters")).toHaveText(text);
+    expect(await now(), text).toEqual({ words: lines, signs: lines, further: 0 });
+  }
 });
 
 test.describe("with letters the test has written", () => {

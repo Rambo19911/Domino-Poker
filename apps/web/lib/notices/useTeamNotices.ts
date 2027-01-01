@@ -1,44 +1,32 @@
 "use client";
 
-import type { MyTeam, PublicKey } from "@domino-poker/shared";
-import { useRef } from "react";
+import type { MyTeam } from "@domino-poker/shared";
 
-import type { Locale } from "../i18n";
-import { useSocialNews } from "../social/useSocial";
 import { crestAddress, RIM_CREST_WIDTH } from "../teams/crest";
 import { mine } from "../teams/mine";
 import type { NoticeQueue } from "./NoticeQueue";
 import { placeAfter, sayMany, sayOf } from "./teamWords";
-
-export interface Hearer {
-  readonly token: string;
-  readonly me: PublicKey;
-  readonly locale: Locale;
-}
+import { isLoaded, useNewsSource, type Hearer } from "./useNewsSource";
 
 /** The crest is asked for as wide as the lobby has it: then it is the same picture, and there already. */
 export const CREST_WIDTH = RIM_CREST_WIDTH;
-/** For so long a notice waits for its picture: in the 1.5 s it is on the screen, that would come too late. */
-const PICTURE_MS = 1_000;
 
-/** Puts into the queue whatever the social line tells of the player's team, in the order it came. */
+/** Puts into the queue whatever the social line tells of the player's team. */
 export function useTeamNotices(queue: NoticeQueue, { token, me, locale }: Hearer): void {
-  const before = useRef<Promise<unknown>>(Promise.resolve());
-  useSocialNews((message) => {
+  useNewsSource(queue, (message) => {
     const say = sayOf(message, me);
-    if (say === null) return;
+    if (say === null) return null;
     const place = placeAfter(message, me);
     // Asked now: a moment later the team of who was put out of it is not known any more.
     const known = knownTeam(token, place);
-    const tell = async (): Promise<void> => {
+    return async () => {
       const [team, { teamNewsTexts }] = await Promise.all([known ?? askForTeam(token, place), import("../teams/newsTexts")]);
-      if (team === null) return;
+      if (team === null) return null;
       if (team.crest !== null) await isLoaded(crestAddress(team.crest, CREST_WIDTH));
-      const reader = { t: teamNewsTexts(locale), locale, team: team.name };
-      queue.add({ words: say(reader), crest: team.crest, isOwn: say.isOwn === true, many: (count) => sayMany(count)(reader) });
+      const t = teamNewsTexts(locale);
+      const picture = team.crest === null ? ({ is: "sign", of: "teams" } as const) : ({ is: "crest", of: team.crest } as const);
+      return { about: "teams", words: say({ t, locale, team: team.name }), picture, isOwn: say.isOwn === true, many: sayMany(t) };
     };
-    // Without a connection nothing is told: the dots do it once it is back.
-    before.current = before.current.then(tell).catch(() => undefined);
   });
 }
 
@@ -60,6 +48,3 @@ const knownTeam = (token: string, place: Place): Team | null => (place === "in" 
 
 /** What came just before may have asked already. */
 const askForTeam = async (token: string, place: Place): Promise<Team | null> => knownTeam(token, place) ?? teamIn(await mine.ask(token), place);
-
-const isLoaded = (address: string): Promise<unknown> =>
-  Promise.race([Object.assign(new Image(), { src: address }).decode().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, PICTURE_MS))]);

@@ -63,7 +63,9 @@ import type { FriendTexts } from "../lib/friends/texts";
 import { NO_LINK, type FriendLink } from "../lib/friends/useFriendLink";
 import { useFriendWords } from "../lib/friends/useFriendWords";
 import { useGuestAtLeague } from "../lib/league/useGuestAtLeague";
+import { useNewsWords } from "../lib/notices/useNewsWords";
 import { useSocial } from "../lib/social/useSocial";
+import { useSwitches } from "../lib/switches/useSwitches";
 import { useOwnTeam } from "../lib/teams/ownTeam";
 import { avatarUrl } from "../lib/auth/avatarUrl";
 import { useSignInFirst } from "../lib/auth/afterAuth";
@@ -747,21 +749,29 @@ function LobbyTopBar({
   );
 }
 
-/** What the server tells of friends while the player looks. Until it has spoken nobody asks or calls and nobody is online. */
-function useFriendNews() {
+/** What the server tells of friends while the player looks. Until it has spoken nobody asks, calls or has written, and nobody is online. */
+function useFriendNews(locale: Locale) {
   const somebodyAsks = useSocial((now) => now !== null && now.unread.friends > 0);
   const caller = useSocial((now) => now?.calls.at(-1)?.player.name);
+  const { isSettled, isOn } = useSwitches();
+  const waiting = useSocial((now) => (now === null ? 0 : now.unread.letters + now.unread.requests));
+  const letters = isSettled && isOn("letters") ? waiting : 0;
+  const newLetters = useNewsWords(locale, letters > 0)?.("newLetters", { count: letters });
   // The line tells of team mates too.
   const online = useSocial((now) => [...(now?.online.values() ?? [])].filter(({ friend }) => friend).length);
-  return { somebodyAsks, caller, online };
+  return { somebodyAsks, caller, letters, newLetters, online };
 }
 
 /** What stands on the way to one's friends. `name` is read aloud, and has the number and the dot in it. */
-function friendsSaid(words: FriendTexts, labels: AppStrings, { somebodyAsks, caller, online }: ReturnType<typeof useFriendNews>) {
+function friendsSaid(words: FriendTexts, labels: AppStrings, { somebodyAsks, caller, letters, newLetters, online }: ReturnType<typeof useFriendNews>) {
   const title = words("titleFirst");
-  const news = somebodyAsks ? words("somebodyAsks") : title;
-  const said = caller === undefined ? news : `${news}, ${words("callsYou", { name: caller })}`;
-  return { title, name: online > 0 ? `${said}, ${online} ${labels.mpOnlineCount}` : said, reason: words("reasonFriends") };
+  const said = [
+    somebodyAsks ? words("somebodyAsks") : title,
+    letters > 0 && newLetters,
+    caller !== undefined && words("callsYou", { name: caller }),
+    online > 0 && `${online} ${labels.mpOnlineCount}`
+  ];
+  return { title, name: said.filter(Boolean).join(", "), reason: words("reasonFriends") };
 }
 const NOTHING_SAID = { title: undefined, name: "", reason: "" };
 
@@ -780,9 +790,9 @@ function FriendsButton({ place, labels, locale, isKnown, onOpen }: {
   readonly onOpen: (reason: string) => void;
 }) {
   const words = useFriendWords(true, locale);
-  const news = useFriendNews();
+  const news = useFriendNews(locale);
   const { title, name, reason } = words !== null && isKnown ? friendsSaid(words, labels, news) : NOTHING_SAID;
-  const button = { disabled: name === "", "data-dot": news.somebodyAsks || news.caller !== undefined || undefined, onClick: () => onOpen(reason) };
+  const button = { disabled: name === "", "data-dot": news.somebodyAsks || news.letters > 0 || news.caller !== undefined || undefined, onClick: () => onOpen(reason) };
   const sign = (
     <>
       <ReliefIcon name="friends" />

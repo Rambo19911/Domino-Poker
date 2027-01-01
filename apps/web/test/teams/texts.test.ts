@@ -73,6 +73,8 @@ const BONUS = /(?<!ģer)b[oó]+n[iu]|бон[уі]|privalum/iu;
 const LONGEST_NOTICE = 56;
 /** And so many in the one row under a name, beside a sum of some millions. */
 const LONGEST_BESIDE_COINS = 27;
+/** And in the one row under a name alone. */
+const LONGEST_UNDER_NAME = 32;
 
 const NAME = "W".repeat(24);
 const TEAM = "W".repeat(TEAM_CONFIG.nameLength.max);
@@ -164,6 +166,11 @@ describe.each(CODES)("the words of teams: %s", (code) => {
     const longest = [t("levelPays", { level: CRYSTAL_LEVELS.length, now: 1_000_000, before: 1_000_000 }), t("nextPays", { next: 1, coins: CRYSTAL_LEVELS[0]!.income })];
     for (const text of longest) expect([...text].length, text).toBeLessThanOrEqual(LONGEST_NOTICE);
     expect([...wordsOf(notice.invested)].length, notice.invested).toBeLessThanOrEqual(LONGEST_BESIDE_COINS);
+  });
+
+  it("tells in one row who has sent a letter, and how many have come", () => {
+    const { sentLetter, newLetters, newOfAll } = teamNewsMessagesOf(code);
+    for (const text of [sentLetter, ...formsOf(newLetters), ...formsOf(newOfAll)].map(wordsOf)) expect([...text.trim()].length, text).toBeLessThanOrEqual(LONGEST_UNDER_NAME);
   });
 
   it("speaks of no bonus where it speaks of the crystal alone", () => {

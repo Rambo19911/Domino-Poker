@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { LETTERS_CONFIG, type Letters, type LettersFrom, type MayWrite, type PublicKey, type Reported, type social } from "@domino-poker/shared";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { letterTexts } from "../../lib/letters/texts";
-import { here, listsOf, news, onPhone, open, person, server, settle, state, tell } from "../friends/friendsWindow";
+import { isTalkOnScreen } from "../../lib/notices/talkOnScreen";
+import { here, listsOf, news, onPhone, open, person, server, settle, state, stubMedia, tell } from "../friends/friendsWindow";
 import { keyOf } from "../publicKey";
 
 /** The tab Letters as a player uses it: the talks, one of them open, and the people of today's tables. */
@@ -327,6 +328,80 @@ const press = async (name: string | RegExp): Promise<void> => {
   fireEvent.click(within(pane()!).getByRole("button", { name }));
   await settle();
 };
+
+describe("letters that come", () => {
+  const seen = (): string[] => ["Anna", "Ben"].filter((name) => isTalkOnScreen(keyOf(name)));
+
+  it("are known to be seen only in the talk that is open, for as long as it is", async () => {
+    await openLetters();
+    expect(seen()).toEqual(["Anna"]);
+    fireEvent.click(talkRow("Ben"));
+    await settle();
+    expect(seen()).toEqual(["Ben"]);
+    fireEvent.click(screen.getAllByRole("tab")[0]!);
+    await settle();
+    expect(seen(), "under the other tab").toEqual([]);
+  });
+});
+
+describe("the first letter to somebody", () => {
+  /** What was asked to move, as it stood on the page then. */
+  let flown: { readonly name: string; readonly isOnPage: boolean }[];
+  const sheets = (): number => flown.filter(({ name }) => name === "sentLetter").length;
+  beforeEach(() => {
+    flown = [];
+    Object.assign(Element.prototype, {
+      animate(this: Element) {
+        flown.push({ name: this.className, isOnPage: this.isConnected });
+        return { finished: Promise.resolve() };
+      }
+    });
+    post.talks = {};
+  });
+  afterEach(() => void Reflect.deleteProperty(Element.prototype, "animate"));
+
+  async function writeToBen(): Promise<void> {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Write to Ben" }));
+    await settle();
+  }
+
+  it("flies off as a sheet, once; the second one stands among the letters alone", async () => {
+    stubMedia(/nothing/u);
+    await writeToBen();
+    await write("Hello Ben");
+    expect([said().length, flown]).toEqual([1, [{ name: "sentLetter", isOnPage: true }]]);
+    expect(document.querySelectorAll(".sentLetter, .writtenLetter"), "and nothing of it is left").toHaveLength(0);
+    await write("Are you there?");
+    expect([said().length, sheets()]).toEqual([2, 1]);
+  });
+
+  it("does not fly where the player wants less motion", async () => {
+    await writeToBen();
+    await write("Hello Ben");
+    expect([said().length, sheets()]).toEqual([1, 0]);
+  });
+
+  it("flies only once it has gone", async () => {
+    stubMedia(/nothing/u);
+    await writeToBen();
+    post.refuses = { status: 409, error: "closed" };
+    await write("Hello Ben");
+    expect([said().length, sheets()]).toEqual([0, 0]);
+    post.refuses = null;
+    fireEvent.submit(field().form!);
+    await settle();
+    expect([said().length, sheets()]).toEqual([1, 1]);
+  });
+
+  it("is no first one where they have written before", async () => {
+    stubMedia(/nothing/u);
+    post.talks = { Ben: [letter(1, "Good luck")] };
+    await writeToBen();
+    await write("Thank you");
+    expect([said().length, sheets()]).toEqual([2, 0]);
+  });
+});
 
 describe("a stranger's request", () => {
   const requests = (): HTMLElement | null => screen.queryByRole("region", { name: "Requests" });

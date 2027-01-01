@@ -11,6 +11,8 @@ import type { UseCup } from "../lib/cup/useCup";
 import { getAppStrings } from "../lib/i18n";
 import { dailyTexts } from "../lib/daily/texts";
 import { friendTexts } from "../lib/friends/texts";
+import { SwitchBoard } from "../lib/switches/SwitchBoard";
+import { SwitchesContext } from "../lib/switches/useSwitches";
 import { usePlayerStore } from "../lib/store/usePlayerStore";
 import { useAudioSettings } from "../lib/useAudioSettings";
 import type { UseAuthUser } from "../lib/auth/useAuthUser";
@@ -22,6 +24,8 @@ import { takeAfterAuth } from "../lib/auth/afterAuth";
 import { LEAGUE_HASH, LEAGUE_MARKS } from "../lib/league/brand";
 import { useLayerAddress } from "../lib/shell/useLayerAddress";
 import { SocialLineProvider } from "../lib/social/SocialLineProvider";
+// The words of what waits come once it does, and the first test would not wait for the file to be read.
+import "../lib/teams/newsTexts";
 import { useTeamsAddress } from "../lib/teams/teamLink";
 import { bossTickets } from "./boss/tickets";
 import { viewOf, type ViewInput } from "./cup/views";
@@ -562,6 +566,44 @@ describe("the way to one's friends", () => {
     expect(shown()).toEqual(both("Friends: somebody wants to be your friend, 1 online", "1", "a dot"));
     tell({ type: "SOCIAL_FRIEND", kind: "gone", player: { u: CARL, name: "Carl", avatar: "avatar-01" }, waiting: 0 });
     expect(shown()).toEqual(both("Friends, 1 online", "1", "no dot"));
+  });
+
+  const letters = (count: number, requests = 0) => ({ ...state([]), unread: { letters: count, requests, team: 0, teamRequests: 0, friends: 0 } });
+
+  it("has a dot while letters or strangers' requests wait, also those that came while the player was away, and says how many", async () => {
+    await open();
+    act(() => void StubSocket.last.up());
+    tell(letters(2, 1));
+    await vi.waitFor(() => expect(shown()).toEqual(both("Friends, 3 new letters", "no number", "a dot")));
+    tell({ ...letters(0, 1), online: [online(ANNA)] });
+    expect(shown()).toEqual(both("Friends, 1 new letter, 1 online", "1", "a dot"));
+    tell(letters(0));
+    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    tell({ ...letters(1), unread: { ...letters(1).unread, friends: 1 } });
+    expect(shown()).toEqual(both("Friends: somebody wants to be your friend, 1 new letter", "no number", "a dot"));
+  });
+
+  it("has no dot for letters while they are switched off, or before that is known; who asks to be a friend has one", async () => {
+    const board = new SwitchBoard(async () => []);
+    stubSockets();
+    render(
+      <SocialLineProvider token="token-1">
+        <SwitchesContext.Provider value={board}>
+          <Lobby />
+        </SwitchesContext.Provider>
+      </SocialLineProvider>
+    );
+    await isThere();
+    act(() => void StubSocket.last.up());
+    tell(letters(2, 1));
+    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    act(() => board.told(["letters"]));
+    expect(shown()).toEqual(both("Friends", "no number", "no dot"));
+    act(() => board.told([]));
+    await vi.waitFor(() => expect(shown()).toEqual(both("Friends, 3 new letters", "no number", "a dot")));
+    act(() => board.told(["letters"]));
+    tell({ ...letters(1), unread: { ...letters(1).unread, friends: 1 } });
+    expect(shown()).toEqual(both("Friends: somebody wants to be your friend", "no number", "a dot"));
   });
 
   it("stays without number and dot when the server ends the line, as it does when that part is switched off", async () => {
