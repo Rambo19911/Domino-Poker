@@ -327,7 +327,7 @@ export const et = {
   team: "Tiim",
   rating: "Reiting",
   tableAbout: "Tiimi liikmete keskmine reiting",
-  tableEmpty: "Ühelgi tiimil pole veel {members} liiget",
+  tableEmpty: "Ühelgi tiimil polnud esmaspäeval {members} liiget",
   refusedNameTaken: "Teisel tiimil on juba see nimi. Vali teine.",
   refusedTagTaken: "Teisel tiimil on juba see tähis. Vali teine.",
   refusedNameNotAllowed: "See nimi või tähis pole lubatud.",

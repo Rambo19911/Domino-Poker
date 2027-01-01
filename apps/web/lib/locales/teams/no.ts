@@ -327,7 +327,7 @@ export const no = {
   team: "Lag",
   rating: "Rating",
   tableAbout: "Gjennomsnittsratingen til lagets medlemmer",
-  tableEmpty: "Ingen lag har {members} medlemmer ennå",
+  tableEmpty: "Ingen lag hadde {members} medlemmer på mandag",
   refusedNameTaken: "Et annet lag har dette navnet. Velg et annet.",
   refusedTagTaken: "Et annet lag har denne taggen. Velg en annen.",
   refusedNameNotAllowed: "Dette navnet eller denne taggen er ikke tillatt.",

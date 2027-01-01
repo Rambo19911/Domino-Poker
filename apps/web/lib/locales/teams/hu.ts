@@ -327,7 +327,7 @@ export const hu = {
   team: "Csapat",
   rating: "Értékszám",
   tableAbout: "A csapat tagjainak átlagos értékszáma",
-  tableEmpty: "Még egyetlen csapatnak sincs {members} tagja",
+  tableEmpty: "Hétfőn egyetlen csapatnak sem volt {members} tagja",
   refusedNameTaken: "Egy másik csapat már használja ezt a nevet. Válassz másikat.",
   refusedTagTaken: "Egy másik csapat már használja ezt a rövidítést. Válassz másikat.",
   refusedNameNotAllowed: "Ez a név vagy rövidítés nem engedélyezett.",

@@ -131,3 +131,21 @@ const viewOfCup = ({ view: { game, seats, you } }: cup.SeatTableMessage, looks: 
   viewerPlayerId: String(you.seat),
   looks
 });
+
+/** Four accounts at a table for one round, so that nobody waits for a bot. Answers the id of the game. */
+export async function playTogether(server: Server, [host, ...guests]: readonly Account[]): Promise<string> {
+  const hosts = await openPage(server, host!);
+  const others = await Promise.all(guests.map((who) => openPage(server, who)));
+  hosts.say({ type: "CREATE_ROOM", numberOfRounds: 1 });
+  const { room } = await hosts.told("ROOM_CREATED");
+  for (const [n, page] of others.entries()) {
+    page.say({ type: "JOIN_ROOM", roomId: room.id, seatIndex: n + 1 });
+    await page.told("ROOM_JOINED");
+  }
+  hosts.say({ type: "START_GAME" });
+  for (const page of [hosts, ...others]) {
+    await page.sees("the end of the game", ({ phase }) => phase === "gameEnd");
+    await page.close();
+  }
+  return room.id;
+}

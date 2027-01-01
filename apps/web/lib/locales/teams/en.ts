@@ -326,7 +326,7 @@ export const en = {
   team: "Team",
   rating: "Rating",
   tableAbout: "The average rating of a team's members",
-  tableEmpty: "No team has {members} members yet",
+  tableEmpty: "No team had {members} members on Monday",
   refusedNameTaken: "Another team has this name. Choose another one.",
   refusedTagTaken: "Another team has this tag. Choose another one.",
   refusedNameNotAllowed: "This name or tag is not allowed.",

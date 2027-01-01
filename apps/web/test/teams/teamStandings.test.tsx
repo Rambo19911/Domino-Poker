@@ -117,9 +117,9 @@ describe("the tab Teams", () => {
     expect(without.querySelector(".leaderboardSelf")).toBeNull();
   });
 
-  it("says that no team has members enough yet", async () => {
+  it("says that no team had members enough on Monday: teams are counted as they were then, and one may have more today", async () => {
     const panel = await openTeams(tableOf([]));
-    expect(await within(panel).findByText(t("tableEmpty", { members: TEAM_CONFIG.rankedMembers }))).toBeTruthy();
+    expect(await within(panel).findByText(`No team had ${TEAM_CONFIG.rankedMembers} members on Monday`)).toBeTruthy();
     expect(within(panel).queryByRole("table")).toBeNull();
   });
 

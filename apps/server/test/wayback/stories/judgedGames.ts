@@ -2,7 +2,7 @@ import type { AnalystWeek } from "@domino-poker/shared";
 import { expect } from "vitest";
 
 import { adminOf, idOf } from "../admin.js";
-import { openPage } from "../pages.js";
+import { playTogether } from "../pages.js";
 import type { Account, Server } from "../server.js";
 import { story } from "../story.js";
 
@@ -15,24 +15,6 @@ interface Verdict {
 
 /** The Analyst works out one round after another, and the games of the other stories wait with these. */
 const LONG = { timeout: 480_000, interval: 500 };
-
-/** Four accounts at a table for one round, so that nobody waits for a bot. Answers the id of the game. */
-async function playTogether(server: Server, [host, ...guests]: readonly Account[]): Promise<string> {
-  const hosts = await openPage(server, host!);
-  const others = await Promise.all(guests.map((who) => openPage(server, who)));
-  hosts.say({ type: "CREATE_ROOM", numberOfRounds: 1 });
-  const { room } = await hosts.told("ROOM_CREATED");
-  for (const [n, page] of others.entries()) {
-    page.say({ type: "JOIN_ROOM", roomId: room.id, seatIndex: n + 1 });
-    await page.told("ROOM_JOINED");
-  }
-  hosts.say({ type: "START_GAME" });
-  for (const page of [hosts, ...others]) {
-    await page.sees("the end of the game", ({ phase }) => phase === "gameEnd");
-    await page.close();
-  }
-  return room.id;
-}
 
 export default story("games that were played under the live release are judged by the new one, each once", async function* (live, rows) {
   const four = [await live.register("ann"), await live.register("ben"), await live.register("cat"), await live.register("dan")];
@@ -56,6 +38,8 @@ export default story("games that were played under the live release are judged b
   const second = await playTogether(liveAgain, four);
   // The live release may know nothing of verdicts, so the database lets go of them by itself.
   const deleted = await idOf(rows, dan);
+  // What a game leaves is written a moment after its end, and the account is there until then.
+  await expect.poll(() => rows("SELECT 1 FROM match_user_outcomes WHERE match_id = $1 AND user_id = $2", [second, deleted]), { message: "the result of dan", timeout: 20_000 }).toHaveLength(1);
   await (await adminOf(liveAgain, rows)).deleteAccount(dan);
 
   const nextAgain = yield;

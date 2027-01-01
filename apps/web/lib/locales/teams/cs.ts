@@ -336,7 +336,7 @@ export const cs = {
   team: "Tým",
   rating: "Rating",
   tableAbout: "Průměrný rating členů týmu",
-  tableEmpty: "Zatím žádný tým nemá {members} členy",
+  tableEmpty: "V pondělí žádný tým neměl {members} členy",
   refusedNameTaken: "Tento název už má jiný tým. Vyberte jiný.",
   refusedTagTaken: "Tuto zkratku už má jiný tým. Vyberte jinou.",
   refusedNameNotAllowed: "Tento název nebo zkratku nelze použít.",

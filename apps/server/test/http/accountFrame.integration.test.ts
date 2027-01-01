@@ -191,7 +191,7 @@ describe.each(SIX)("$root", ({ create, name, root, hasRoot, hasSwitch, read, pos
   });
 
   // The puzzles and the league let nothing through that their schemas do not name.
-  it.skipIf(name === "puzzles" || name === "league")("an answer that breaks off while it is written is not begun a second time", async () => {
+  if (name !== "puzzles" && name !== "league") it("an answer that breaks off while it is written is not begun a second time", async () => {
     deed.mockResolvedValue({ amount: 1n });
     const page = new AbortController();
     const left = expect(fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${read}`, { headers: { authorization: "Bearer ann" }, signal: page.signal })).rejects.toThrow();

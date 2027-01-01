@@ -327,7 +327,7 @@ export const fi = {
   team: "Joukkue",
   rating: "Luokitus",
   tableAbout: "Joukkueen jäsenten luokitusten keskiarvo",
-  tableEmpty: "Yhdelläkään joukkueella ei ole vielä {members} jäsentä",
+  tableEmpty: "Yhdelläkään joukkueella ei ollut maanantaina {members} jäsentä",
   refusedNameTaken: "Toisella joukkueella on jo tämä nimi. Valitse toinen.",
   refusedTagTaken: "Toisella joukkueella on jo tämä lyhenne. Valitse toinen.",
   refusedNameNotAllowed: "Tämä nimi tai lyhenne ei ole sallittu.",

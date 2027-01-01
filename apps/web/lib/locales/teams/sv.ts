@@ -327,7 +327,7 @@ export const sv = {
   team: "Lag",
   rating: "Rating",
   tableAbout: "Genomsnittlig rating för ett lags medlemmar",
-  tableEmpty: "Inget lag har {members} medlemmar än",
+  tableEmpty: "Inget lag hade {members} medlemmar i måndags",
   refusedNameTaken: "Ett annat lag har det här namnet. Välj ett annat.",
   refusedTagTaken: "Ett annat lag har den här taggen. Välj en annan.",
   refusedNameNotAllowed: "Det här namnet eller den här taggen får inte användas.",

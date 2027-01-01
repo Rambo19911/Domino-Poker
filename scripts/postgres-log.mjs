@@ -22,7 +22,8 @@ const EXPECTED = [
   { says: new RegExp(`relation "(?:${TAKEN_AWAY})" does not exist`, "u"), because: "a test has taken the table away" },
   { says: /^ERROR: division by zero/u, statement: /CREATE TABLE half/u, because: "a migration that breaks halfway" },
   { says: /^WARNING: no usable system locales were found/u, because: "the image has none, and says so as it makes the database" },
-  { says: /^FATAL: role "root" does not exist/u, because: "`pg_isready` was asked without a user" }
+  { says: /^FATAL: role "root" does not exist/u, because: "`pg_isready` was asked without a user" },
+  { says: /^ERROR: canceling autovacuum task/u, because: "a test makes or drops tables, and PostgreSQL's own clean-up steps aside for it" }
 ];
 
 /** Docker Desktop puts a time of its own before each line it copies. */

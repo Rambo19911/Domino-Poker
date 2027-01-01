@@ -327,7 +327,7 @@ export const nl = {
   team: "Team",
   rating: "Rating",
   tableAbout: "De gemiddelde rating van de leden van een team",
-  tableEmpty: "Nog geen enkel team heeft {members} leden",
+  tableEmpty: "Geen enkel team had maandag {members} leden",
   refusedNameTaken: "Een ander team heeft deze naam al. Kies een andere.",
   refusedTagTaken: "Een ander team heeft deze tag al. Kies een andere.",
   refusedNameNotAllowed: "Deze naam of tag is niet toegestaan.",

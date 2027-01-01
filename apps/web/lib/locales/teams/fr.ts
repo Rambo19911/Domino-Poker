@@ -327,7 +327,7 @@ export const fr = {
   team: "Équipe",
   rating: "Cote",
   tableAbout: "La cote moyenne des membres d'une équipe",
-  tableEmpty: "Aucune équipe n'a encore {members} membres",
+  tableEmpty: "Aucune équipe n'avait {members} membres lundi",
   refusedNameTaken: "Une autre équipe porte déjà ce nom. Choisissez-en un autre.",
   refusedTagTaken: "Une autre équipe utilise déjà ce sigle. Choisissez-en un autre.",
   refusedNameNotAllowed: "Ce nom ou ce sigle n'est pas autorisé.",

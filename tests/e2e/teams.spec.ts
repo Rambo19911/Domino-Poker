@@ -720,7 +720,7 @@ test.describe("Teams on the real server", () => {
       const { rows } = await db.query<{ user_id: string }>("SELECT user_id FROM auth_tokens WHERE token_hash = $1", [createHash("sha256").update(token).digest("hex")]);
       const [id, since] = [rows[0]!.user_id, Date.now() - 30 * 24 * HOUR];
       await db.query("UPDATE users SET created_at = $2 WHERE id = $1", [id, since]);
-      for (let nth = 0; nth < 20; nth += 1) await db.query("INSERT INTO player_game_results (id, user_id, mode, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, away) VALUES ($1, $2, 'mp', 1, 7, 7, 0, 0, $3, 0)", [randomUUID(), id, since + (nth + 1) * HOUR]);
+      for (let nth = 0; nth < 20; nth += 1) await db.query("INSERT INTO player_game_results (id, user_id, mode, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, away) VALUES ($1, $2, 'mp', 1, 7, 7, 0, 0, $3, 0)", [`mp:${randomUUID()}:${id}`, id, since + (nth + 1) * HOUR]);
     }
 
     const letters = (count: number): string => Array.from(randomUUID().slice(0, count), (sign) => "ABCDEFGHKLMNPRST"[Number.parseInt(sign, 16)]).join("");
@@ -1055,9 +1055,10 @@ test.describe("Teams on the real server", () => {
       for (const page of [annas, bens]) await pressUntil(end(page).getByRole("button"), window(page));
       await expect(window(bens)).toContainText(t("saveLeader"));
       await Promise.all([press(annas, t("takeBack")), press(bens, t("saveTeam"))]);
+      for (const page of [bens, cids]) await expect(end(page)).toHaveCount(0);
+      // Not before: until one of the two is through, Anna still leads.
       const { role } = await ask<{ role: string }>(anna.token, "/teams/mine");
       for (const page of [bens, cids]) {
-        await expect(end(page)).toHaveCount(0);
         await expect(name(page)).toHaveText(team.name);
         await expect(layer(page).locator(".tmMate")).toHaveCount(role === "none" ? 2 : 3);
       }

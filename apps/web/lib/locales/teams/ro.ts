@@ -336,7 +336,7 @@ export const ro = {
   team: "Echipă",
   rating: "Rating",
   tableAbout: "Ratingul mediu al membrilor echipei",
-  tableEmpty: "Nicio echipă nu are încă {members} membri",
+  tableEmpty: "Nicio echipă nu a avut {members} membri luni",
   refusedNameTaken: "Altă echipă are acest nume. Alege altul.",
   refusedTagTaken: "Altă echipă are acest tag. Alege altul.",
   refusedNameNotAllowed: "Acest nume sau tag nu este permis.",

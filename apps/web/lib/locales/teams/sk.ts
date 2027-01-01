@@ -336,7 +336,7 @@ export const sk = {
   team: "Tím",
   rating: "Hodnotenie",
   tableAbout: "Priemerné hodnotenie členov tímu",
-  tableEmpty: "Zatiaľ žiadny tím nemá {members} členov",
+  tableEmpty: "V pondelok žiadny tím nemal {members} členov",
   refusedNameTaken: "Tento názov už má iný tím. Vyberte iný.",
   refusedTagTaken: "Túto skratku už má iný tím. Vyberte inú.",
   refusedNameNotAllowed: "Tento názov alebo skratku nemožno použiť.",

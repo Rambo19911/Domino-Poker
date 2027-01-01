@@ -40,7 +40,7 @@ async function found(coins: number): Promise<{ readonly teamId: string; readonly
     await db.query("INSERT INTO auth_tokens (token_hash, user_id, created_at, last_used_at, expires_at) VALUES ($1, $2, $3, $3, $4)", [createHash("sha256").update(token).digest("hex"), id, since, soon]);
     await db.query("INSERT INTO coin_balances (user_id, balance, updated_at) VALUES ($1, $2, $3)", [id, coins, since]);
     await db.query(
-      "INSERT INTO player_game_results (id, user_id, mode, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, away) SELECT gen_random_uuid()::text, $1, 'mp', 1, 7, 7, 0, 0, $2::bigint + nth * 3600000, 0 FROM generate_series(1, 20) nth",
+      "INSERT INTO player_game_results (id, user_id, mode, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, away) SELECT 'mp:' || gen_random_uuid() || ':' || $1, $1, 'mp', 1, 7, 7, 0, 0, $2::bigint + nth * 3600000, 0 FROM generate_series(1, 20) nth",
       [id, since]
     );
     players.push({ token, key: (await ask<{ user: { publicKey: PublicKey } }>(token, "/auth/me")).user.publicKey });
@@ -61,7 +61,7 @@ async function paidYesterday(teamId: string, player: Player): Promise<void> {
   const noon = new Date(Date.now() - DAY).setUTCHours(12, 0, 0, 0);
   const day = new Date(noon).toISOString().slice(0, 10).replaceAll("-", "");
   await db.query("UPDATE team_members SET joined_at = $2 WHERE team_id = $1", [teamId, noon - 5 * DAY]);
-  await db.query("INSERT INTO player_game_results (id, user_id, mode, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, away) SELECT gen_random_uuid()::text, id, 'mp', 1, 7, 7, 0, 0, $2::bigint, 0 FROM users WHERE id = (SELECT user_id FROM auth_tokens WHERE token_hash = $1)", [createHash("sha256").update(player.token).digest("hex"), noon]);
+  await db.query("INSERT INTO player_game_results (id, user_id, mode, placement, round_count, bid_met, bid_exceeded, bid_missed, completed_at, away) SELECT 'mp:' || gen_random_uuid() || ':' || id, id, 'mp', 1, 7, 7, 0, 0, $2::bigint, 0 FROM users WHERE id = (SELECT user_id FROM auth_tokens WHERE token_hash = $1)", [createHash("sha256").update(player.token).digest("hex"), noon]);
   await db.query("INSERT INTO team_days (team_id, day, active, level, income) VALUES ($1, $2, 2, 1, 5200)", [teamId, day]);
   await db.query("UPDATE teams SET bank = bank + 5200 WHERE id = $1", [teamId]);
   await db.end();

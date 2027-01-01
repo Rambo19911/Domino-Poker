@@ -327,7 +327,7 @@ export const pt = {
   team: "Equipa",
   rating: "Pontuação",
   tableAbout: "A pontuação média dos membros de uma equipa",
-  tableEmpty: "Ainda nenhuma equipa tem {members} membros",
+  tableEmpty: "Nenhuma equipa tinha {members} membros na segunda-feira",
   refusedNameTaken: "Outra equipa já tem este nome. Escolhe outro.",
   refusedTagTaken: "Outra equipa já tem esta sigla. Escolhe outra.",
   refusedNameNotAllowed: "Não é permitido usar este nome ou sigla.",

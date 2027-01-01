@@ -327,7 +327,7 @@ export const da = {
   team: "Hold",
   rating: "Rating",
   tableAbout: "Den gennemsnitlige rating for holdets medlemmer",
-  tableEmpty: "Ingen hold har {members} medlemmer endnu",
+  tableEmpty: "Ingen hold havde {members} medlemmer i mandags",
   refusedNameTaken: "Et andet hold har dette navn. Vælg et andet.",
   refusedTagTaken: "Et andet hold har denne forkortelse. Vælg en anden.",
   refusedNameNotAllowed: "Dette navn eller denne forkortelse er ikke tilladt.",

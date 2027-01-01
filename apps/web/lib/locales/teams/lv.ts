@@ -336,7 +336,7 @@ export const lv = {
   team: "Komanda",
   rating: "Reitings",
   tableAbout: "Komandas dalībnieku vidējais reitings",
-  tableEmpty: "Nevienā komandā vēl nav {members} dalībnieku",
+  tableEmpty: "Pirmdien nevienā komandā nebija {members} dalībnieku",
   refusedNameTaken: "Citai komandai jau ir šāds nosaukums. Izvēlies citu.",
   refusedTagTaken: "Citai komandai jau ir šāds saīsinājums. Izvēlies citu.",
   refusedNameNotAllowed: "Šādu nosaukumu vai saīsinājumu nedrīkst izmantot.",

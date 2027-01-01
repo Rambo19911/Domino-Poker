@@ -336,7 +336,7 @@ export const lt = {
   team: "Komanda",
   rating: "Reitingas",
   tableAbout: "Vidutinis komandos narių reitingas",
-  tableEmpty: "Dar nė viena komanda neturi {members} narių",
+  tableEmpty: "Pirmadienį nė viena komanda neturėjo {members} narių",
   refusedNameTaken: "Kita komanda jau turi tokį pavadinimą. Pasirinkite kitą.",
   refusedTagTaken: "Kita komanda jau turi tokį trumpinį. Pasirinkite kitą.",
   refusedNameNotAllowed: "Šio pavadinimo ar trumpinio naudoti negalima.",

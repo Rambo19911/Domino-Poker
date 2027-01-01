@@ -345,7 +345,7 @@ export const pl = {
   team: "Drużyna",
   rating: "Rating",
   tableAbout: "Średni rating członków drużyny",
-  tableEmpty: "Żadna drużyna nie ma jeszcze {members} członków",
+  tableEmpty: "Żadna drużyna nie miała w poniedziałek {members} członków",
   refusedNameTaken: "Inna drużyna ma już taką nazwę. Wybierz inną.",
   refusedTagTaken: "Inna drużyna ma już taki tag. Wybierz inny.",
   refusedNameNotAllowed: "Tej nazwy lub tagu nie można użyć.",
