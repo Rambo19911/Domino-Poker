@@ -378,5 +378,7 @@ export const nl = {
   usernameChangeWarning:
     "Let op: je gebruikersnaam is ook je inlognaam. Log na het opslaan in met de NIEUWE gebruikersnaam (je wachtwoord blijft hetzelfde).",
 
-  authErrorBanned: "Je bent verbannen en kunt niet inloggen of een account aanmaken."
+  authErrorBanned: "Je bent verbannen en kunt niet inloggen of een account aanmaken.",
+
+  privacy: "Privacy"
 } as const;

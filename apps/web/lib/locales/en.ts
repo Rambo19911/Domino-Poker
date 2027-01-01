@@ -378,5 +378,7 @@ export const en = {
   usernameChangeWarning:
     "Note: your username is also your sign-in name. After saving, sign in with the NEW username (your password stays the same).",
 
-  authErrorBanned: "You have been banned and cannot log in or create an account."
+  authErrorBanned: "You have been banned and cannot log in or create an account.",
+
+  privacy: "Privacy"
 } as const;

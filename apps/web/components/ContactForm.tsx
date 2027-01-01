@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { apiContact } from "../lib/contact/contactApi";
 import { sendLetter } from "../lib/effects/sendLetter";
 import { emailLocale, type AppStrings, type Locale } from "../lib/i18n";
-import { LOGO_SRC } from "../lib/site";
+import { LOGO_SRC, PRIVACY_URL } from "../lib/site";
 import { useCrumple } from "./useCrumple";
 
 /** Klienta validācija (atspoguļo serveri): e-pasta formāts + ziņas garums 10..2000. */
@@ -143,6 +143,12 @@ export function ContactForm({
           {isSending ? t.contactSending : t.contactSend}
         </button>
       </div>
+
+      <p className="contactIntro">
+        <a className="shopLink" href={PRIVACY_URL} target="_blank" rel="noopener">
+          {t.privacy}
+        </a>
+      </p>
     </form>
   );
 }

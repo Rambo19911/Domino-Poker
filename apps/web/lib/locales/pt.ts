@@ -378,5 +378,7 @@ export const pt = {
   usernameChangeWarning:
     "Nota: o teu nome de utilizador é também o teu nome de início de sessão. Depois de guardar, inicia sessão com o NOVO nome de utilizador (a tua palavra-passe mantém-se).",
 
-  authErrorBanned: "O teu acesso foi banido e não podes iniciar sessão nem criar uma conta."
+  authErrorBanned: "O teu acesso foi banido e não podes iniciar sessão nem criar uma conta.",
+
+  privacy: "Privacidade"
 } as const;

@@ -378,5 +378,7 @@ export const et = {
   usernameChangeWarning:
     "Märkus: sinu kasutajanimi on ühtlasi su sisselogimisnimi. Pärast salvestamist logi sisse UUE kasutajanimega (parool jääb samaks).",
 
-  authErrorBanned: "Sind on mängust bännitud ja sa ei saa sisse logida ega kontot luua."
+  authErrorBanned: "Sind on mängust bännitud ja sa ei saa sisse logida ega kontot luua.",
+
+  privacy: "Privaatsus"
 } as const;

@@ -378,5 +378,7 @@ export const fi = {
   usernameChangeWarning:
     "Huomaa: käyttäjänimesi on myös kirjautumisnimesi. Tallennuksen jälkeen kirjaudu sisään UUDELLA käyttäjänimellä (salasanasi pysyy samana).",
 
-  authErrorBanned: "Olet saanut porttikiellon etkä voi kirjautua sisään tai luoda tiliä."
+  authErrorBanned: "Olet saanut porttikiellon etkä voi kirjautua sisään tai luoda tiliä.",
+
+  privacy: "Tietosuoja"
 } as const;

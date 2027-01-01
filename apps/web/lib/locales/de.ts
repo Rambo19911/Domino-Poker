@@ -378,5 +378,7 @@ export const de = {
   usernameChangeWarning:
     "Hinweis: Dein Benutzername ist auch dein Anmeldename. Melde dich nach dem Speichern mit dem NEUEN Benutzernamen an (dein Passwort bleibt gleich).",
 
-  authErrorBanned: "Du wurdest gesperrt; du kannst dich nicht anmelden und kein Konto erstellen."
+  authErrorBanned: "Du wurdest gesperrt; du kannst dich nicht anmelden und kein Konto erstellen.",
+
+  privacy: "Datenschutz"
 } as const;

@@ -378,5 +378,7 @@ export const fr = {
   usernameChangeWarning:
     "Remarque : votre nom d'utilisateur est aussi votre identifiant de connexion. Après l'enregistrement, connectez-vous avec le NOUVEAU nom d'utilisateur (votre mot de passe reste le même).",
 
-  authErrorBanned: "Un bannissement vous empêche de vous connecter ou de créer un compte."
+  authErrorBanned: "Un bannissement vous empêche de vous connecter ou de créer un compte.",
+
+  privacy: "Confidentialité"
 } as const;

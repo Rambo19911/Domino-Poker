@@ -378,5 +378,7 @@ export const hu = {
   usernameChangeWarning:
     "Megjegyzés: a felhasználóneved egyben a bejelentkezési neved is. Mentés után az ÚJ felhasználónévvel jelentkezz be (a jelszavad változatlan marad).",
 
-  authErrorBanned: "Ki vagy tiltva, ezért nem tudsz bejelentkezni vagy fiókot létrehozni."
+  authErrorBanned: "Ki vagy tiltva, ezért nem tudsz bejelentkezni vagy fiókot létrehozni.",
+
+  privacy: "Adatvédelem"
 } as const;

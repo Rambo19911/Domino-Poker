@@ -4,6 +4,7 @@ import type { FriendTexts } from "../../lib/friends/texts";
 import { useAreCoinsPromised } from "../../lib/friends/useAreCoinsPromised";
 import type { AppStrings } from "../../lib/i18n";
 import type { LetterTexts } from "../../lib/letters/texts";
+import { PRIVACY_URL } from "../../lib/site";
 import { useSwitches } from "../../lib/switches/useSwitches";
 import type { AudioSettings } from "../../lib/useAudioSettings";
 import { RulesFrame } from "../RulesDialog";
@@ -27,12 +28,12 @@ export function FriendsRules({ audio, labels, words, letters, onClose }: { reado
         )}
         <p>{words("rulesInviteEarned", hostSteps)}</p>
       </section>
-      {letters === null ? null : <LettersRules t={letters} />}
+      {letters === null ? null : <LettersRules t={letters} privacy={labels.privacy} />}
     </RulesFrame>
   );
 }
 
-function LettersRules({ t }: { readonly t: LetterTexts }) {
+function LettersRules({ t, privacy }: { readonly t: LetterTexts; readonly privacy: string }) {
   const { isSettled, isOn } = useSwitches();
   return (
     <section className="rulesSection">
@@ -40,6 +41,11 @@ function LettersRules({ t }: { readonly t: LetterTexts }) {
       <p>{t("rulesWho", { hours: LETTERS_CONFIG.meetingHours, max: LETTERS_CONFIG.strangersADay })}</p>
       <p>{t("rulesKept", { days: LETTERS_CONFIG.keptDays, count: LETTERS_CONFIG.reportedLetters })}</p>
       {isSettled && isOn("privateTranslate") ? <p>{t("rulesTranslate")}</p> : null}
+      <p>
+        <a className="shopLink" href={PRIVACY_URL} target="_blank" rel="noopener">
+          {privacy}
+        </a>
+      </p>
     </section>
   );
 }

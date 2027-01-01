@@ -378,5 +378,7 @@ export const pl = {
   usernameChangeWarning:
     "Uwaga: Twoja nazwa użytkownika jest jednocześnie nazwą logowania. Po zapisaniu loguj się NOWĄ nazwą użytkownika (hasło pozostaje bez zmian).",
 
-  authErrorBanned: "Nałożono na Ciebie bana i nie możesz się zalogować ani utworzyć konta."
+  authErrorBanned: "Nałożono na Ciebie bana i nie możesz się zalogować ani utworzyć konta.",
+
+  privacy: "Prywatność"
 } as const;

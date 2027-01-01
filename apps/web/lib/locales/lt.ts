@@ -378,5 +378,7 @@ export const lt = {
   usernameChangeWarning:
     "Pastaba: jūsų naudotojo vardas taip pat yra jūsų prisijungimo vardas. Išsaugoję prisijunkite su NAUJUOJU naudotojo vardu (slaptažodis lieka tas pats).",
 
-  authErrorBanned: "Jūsų prieiga užblokuota, todėl negalite prisijungti ar susikurti paskyros."
+  authErrorBanned: "Jūsų prieiga užblokuota, todėl negalite prisijungti ar susikurti paskyros.",
+
+  privacy: "Privatumas"
 } as const;

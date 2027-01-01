@@ -382,5 +382,7 @@ export const lv = {
   usernameChangeWarning:
     "Uzmanību: lietotājvārds ir arī tavs ielogošanās vārds. Pēc saglabāšanas ielogojies ar JAUNO lietotājvārdu (parole nemainās).",
 
-  authErrorBanned: "Tev ir piešķirts bans, tāpēc nevari pieslēgties vai izveidot kontu."
+  authErrorBanned: "Tev ir piešķirts bans, tāpēc nevari pieslēgties vai izveidot kontu.",
+
+  privacy: "Privātums"
 } as const satisfies LocaleMessages;

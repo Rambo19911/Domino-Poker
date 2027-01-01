@@ -378,5 +378,7 @@ export const no = {
   usernameChangeWarning:
     "Merk: brukernavnet ditt er også innloggingsnavnet ditt. Etter lagring logger du inn med det NYE brukernavnet (passordet ditt forblir det samme).",
 
-  authErrorBanned: "Du er utestengt og kan ikke logge inn eller opprette en konto."
+  authErrorBanned: "Du er utestengt og kan ikke logge inn eller opprette en konto.",
+
+  privacy: "Personvern"
 } as const;

@@ -378,5 +378,7 @@ export const sk = {
   usernameChangeWarning:
     "Poznámka: vaše používateľské meno je zároveň vaše prihlasovacie meno. Po uložení sa prihlasujte NOVÝM používateľským menom (heslo zostáva rovnaké).",
 
-  authErrorBanned: "Dostali ste ban a nemôžete sa prihlásiť ani si vytvoriť účet."
+  authErrorBanned: "Dostali ste ban a nemôžete sa prihlásiť ani si vytvoriť účet.",
+
+  privacy: "Súkromie"
 } as const;

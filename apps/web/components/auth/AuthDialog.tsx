@@ -25,6 +25,7 @@ import { PasswordField } from "./PasswordField";
 import { StatisticsPanel } from "./StatisticsPanel";
 import type { AuthStatus } from "../../lib/auth/useAuthUser";
 import { emailLocale, type AppStrings, type Locale } from "../../lib/i18n";
+import { PRIVACY_URL } from "../../lib/site";
 import type { ShopTabId } from "../../lib/store/shopTabs";
 import { shopTexts } from "../../lib/store/texts";
 import type { UsePlayerStore } from "../../lib/store/usePlayerStore";
@@ -457,6 +458,11 @@ function CredentialsForm({
       <button className="primaryButton authSubmit" type="submit" disabled={busy}>
         {submitLabel}
       </button>
+      {withEmail ? (
+        <a className="textButton authForgotLink" href={PRIVACY_URL} target="_blank" rel="noopener">
+          {t.privacy}
+        </a>
+      ) : null}
     </form>
   );
 }

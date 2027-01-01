@@ -378,5 +378,7 @@ export const ro = {
   usernameChangeWarning:
     "Notă: numele tău de utilizator este și numele tău de conectare. După salvare, autentifică-te cu NOUL nume de utilizator (parola rămâne aceeași).",
 
-  authErrorBanned: "Ai primit ban și nu poți să te autentifici sau să creezi un cont."
+  authErrorBanned: "Ai primit ban și nu poți să te autentifici sau să creezi un cont.",
+
+  privacy: "Confidențialitate"
 } as const;

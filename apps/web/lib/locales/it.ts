@@ -378,5 +378,7 @@ export const it = {
   usernameChangeWarning:
     "Nota: il tuo nome utente è anche il tuo nome di accesso. Dopo il salvataggio, accedi con il NUOVO nome utente (la password resta la stessa).",
 
-  authErrorBanned: "Hai ricevuto un ban e non puoi accedere né creare un account."
+  authErrorBanned: "Hai ricevuto un ban e non puoi accedere né creare un account.",
+
+  privacy: "Privacy"
 } as const;
