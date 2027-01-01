@@ -60,7 +60,6 @@ function routesOf({ service, translation, clock }: LetterRoutesOptions): Account
   const reading = new RateLimiter(OFTEN, HOUR_MS, clock);
   return new Map([
     ["GET /letters", { limits: [reading], run: async ({ id }) => replyTo(await service.lists(id)) }],
-    // `{ met }`: people, as `personSchema` has them.
     ["GET /letters/met", { limits: [reading], run: async ({ id }) => ok(await service.metToday(id)) }],
     [`GET ${WITH}`, { limits: [reading], run: ({ id }, { url }) => talkBehind(service, id, url) }],
     ["POST /letters/send", posted(new WritingPace(clock), sendLetterSchema, async (me, letter) => replyTo(await service.send(me, letter)))],

@@ -129,9 +129,35 @@ describe("AdminPlayerGovernanceService", () => {
       await friends.ask("u-1", "bob", 1);
       const hub = { isOnline: () => true, toUser: () => { throw new Error("no line"); } };
       const lines: unknown[] = [];
-      const failing = new AdminPlayerGovernanceService(storage, wallet, audit, () => now, undefined, () => hub, () => undefined, (line) => lines.push(line));
+      const failing = new AdminPlayerGovernanceService(storage, wallet, audit, () => now, undefined, () => hub, () => undefined, () => undefined, (line) => lines.push(line));
       expect(await failing.deletePlayer("u-1", {})).toBe("deleted");
       expect(lines).toHaveLength(1);
+    });
+  });
+
+  describe("with talks", () => {
+    /** What the letters were asked and told, each with whether the account was there. */
+    let heard: [what: string, isThere: boolean][];
+    const isThere = async (): Promise<boolean> => (await storage.getUserById("u-1")) !== undefined;
+    const letters = {
+      farewell: async (userId: string) => {
+        heard.push([`asked of ${userId}`, await isThere()]);
+        return () => void isThere().then((there) => heard.push(["told", there]));
+      }
+    };
+    const service = () => new AdminPlayerGovernanceService(storage, wallet, audit, () => now, undefined, () => undefined, () => undefined, () => letters);
+    beforeEach(() => void (heard = []));
+
+    it("asks who has one with the account while it is there, and tells them once it is gone", async () => {
+      expect(await service().deletePlayer("u-1", {})).toBe("deleted");
+      await expect.poll(() => heard).toEqual([["asked of u-1", true], ["told", false]]);
+    });
+
+    it("tells nobody of an account that was not deleted", async () => {
+      storage.hardDeleteUser = async () => "in_cup";
+      expect([await service().deletePlayer("nobody", {}), await service().deletePlayer("u-1", {})]).toEqual(["not_found", "in_cup"]);
+      await new Promise(setImmediate);
+      expect(heard).toEqual([["asked of u-1", true]]);
     });
   });
 

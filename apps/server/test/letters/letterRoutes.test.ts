@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 
-import { LETTERS_CONFIG, lettersSchema, reportedSchema, sentLetterSchema, talkSchema, threadSchema, type LettersFrom, type PublicKey, type social } from "@domino-poker/shared";
+import { LETTERS_CONFIG, lettersSchema, metTodaySchema, reportedSchema, sentLetterSchema, talkSchema, threadSchema, type LettersFrom, type PublicKey, type social } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ChatTranslationService } from "../../src/chat/ChatTranslationService.js";
@@ -12,7 +12,6 @@ import { createFriendHandler } from "../../src/friends/friendRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { createLetterHandler } from "../../src/letters/letterRoutes.js";
 import { LetterService } from "../../src/letters/LetterService.js";
-import { talksOf } from "../../src/letters/talksOf.js";
 import type { SocialLink } from "../../src/social/SocialGateway.js";
 import { SocialHub } from "../../src/social/SocialHub.js";
 import { FriendStore } from "../../src/storage/FriendStore.js";
@@ -108,7 +107,7 @@ describe.each([
         createScheduler: clock.createScheduler,
         log
       });
-      service = new LetterService({ store: new LetterStore(db), talksOf: talksOf(storage), accounts: storage, words: { filter: (text) => text.replace(/\bbad\b/gu, "****") }, hub, clock: clock.now, log });
+      service = new LetterService({ store: new LetterStore(db), accounts: storage, words: { filter: (text) => text.replace(/\bbad\b/gu, "****") }, hub, clock: clock.now, log });
       const auth = {
         resolveToken: async (token: string) => {
           const user = await storage.getUserById(idOf(token));
@@ -280,6 +279,26 @@ describe.each([
         expect([await lists("ann"), await talk("ann", "ben"), await send("ann", "ben", "Hello?")]).toEqual(before);
         expect(await lists("ben")).toEqual({ threads: [], requests: [], from: "all" });
         expect(await talk("ben", "ann")).toEqual({ thread: null, letters: [], may: "open" });
+      });
+
+      it("gets the first of two answers that come at once, whichever that is", async () => {
+        await met("ann", "ben");
+        const threadId = await talkOf("ann", "ben", "Hello");
+        const ann = await come("ann");
+        const both = await Promise.all([answer("ben", threadId, true), answer("ben", threadId, false)]);
+        const [state, other] = both.map((one) => done(one).thread.state);
+        expect(state).toBe(other);
+        expect((await talk("ann", "ben")).may).toBe(state === "open" ? "open" : "waits");
+        expect(await newsOf(ann)).toEqual([state === "open" ? ["talk; ben open 0: me, Hello"] : []]);
+      });
+
+      it("whose writer was blocked just before is not opened by a yes, and the writer hears nothing", async () => {
+        await met("ann", "ben");
+        const threadId = await talkOf("ann", "ben", "Hello");
+        const ann = await come("ann");
+        await block("ben", "ann");
+        expect(done(await answer("ben", threadId, true)).thread.state).toBe("gone");
+        expect([await newsOf(ann), (await lists("ann")).threads]).toEqual([[[]], ["ben waits 0: me, Hello"]]);
       });
 
       it("can be written to so many in a day, and what is no first letter to a stranger does not count", async () => {
@@ -584,24 +603,21 @@ describe.each([
     });
 
     describe("whom one has met today", () => {
-      const metBy = async (who: Name) => {
-        const [status, answer] = await request(who, "GET", "/letters/met");
-        return [status, (answer as { readonly met: readonly social.Person[] }).met] as const;
-      };
+      const metBy = async (who: Name) => done(await asked(metTodaySchema, who, "GET", "/letters/met")).met;
       const person = async (name: Name) => ({ u: await keyOf(name), name, avatar: "avatar-01" });
 
       it("are those of the tables of the last 24 hours, the last one first, and nobody the player has blocked", async () => {
-        expect(await metBy("ann")).toEqual([200, []]);
+        expect(await metBy("ann")).toEqual([]);
         await met("ann", "ben");
         clock.advance(HOUR);
         await met("ann", "cid");
-        expect(await metBy("ann")).toEqual([200, [await person("cid"), await person("ben")]]);
+        expect(await metBy("ann")).toEqual([await person("cid"), await person("ben")]);
         await block("ann", "cid");
-        expect(await metBy("ann")).toEqual([200, [await person("ben")]]);
+        expect(await metBy("ann")).toEqual([await person("ben")]);
         // Who is blocked is never told.
-        expect(await metBy("cid")).toEqual([200, [await person("ann")]]);
+        expect(await metBy("cid")).toEqual([await person("ann")]);
         clock.advance(DAY - HOUR);
-        expect(await metBy("ann")).toEqual([200, []]);
+        expect(await metBy("ann")).toEqual([]);
       });
 
       it("are told to nobody else, and not while letters are switched off", async () => {
@@ -633,6 +649,13 @@ describe.each([
         expect((await lists("ben")).threads).toEqual(["cid open 1: them, Hi"]);
         await remove("cid");
         expect(await newsOf(bens)).toEqual([["talk; cid gone 0: them, Hi"]]);
+      });
+
+      it("cannot be answered any more by whoever has not heard of it", async () => {
+        await met("ann", "ben");
+        const threadId = await talkOf("ann", "ben", "Hello");
+        await remove("ann");
+        expect([await answer("ben", threadId, true), await answer("ben", threadId, false)]).toEqual(["404 not_found", "404 not_found"]);
       });
 
       it("is gone also for whoever still waits for its yes after a no, and who has blocked it hears nothing", async () => {

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { publicKeySchema } from "./avatarCatalog.js";
 import { letterSchema, threadRowSchema } from "./social/letters.js";
+import { personSchema } from "./social/people.js";
 
 /** The numbers of letters between players. */
 export const LETTERS_CONFIG = {
@@ -26,6 +27,7 @@ export const LETTERS_CONFIG = {
  * are named by their public key, a talk by its `id` (`threadRowSchema`), a letter by its number in it.
  *
  *   GET  /letters                               `lettersSchema`; all the page opens with
+ *   GET  /letters/met                           `metTodaySchema`
  *   GET  /letters/with/<publicKey>?before=<seq> `talkSchema`; without `before` the newest letters
  *   POST /letters/send        `sendLetterSchema`       `sentLetterSchema`; the same press again: the letter from then
  *   POST /letters/read        `readLettersSchema`      `threadSchema`
@@ -63,6 +65,10 @@ export type Letters = z.infer<typeof lettersSchema>;
 /** `thread`: `null` when there is none on the player's list. `letters`: in the order of their numbers. */
 export const talkSchema = z.object({ thread: threadRowSchema.nullable(), letters: z.array(letterSchema), may: z.enum(MAY_WRITE) });
 export type Talk = z.infer<typeof talkSchema>;
+
+/** Whom the player has sat at a table with within `meetingHours`, the last one first: nobody they have blocked. */
+export const metTodaySchema = z.object({ met: z.array(personSchema) });
+export type MetToday = z.infer<typeof metTodaySchema>;
 
 export const threadSchema = z.object({ thread: threadRowSchema });
 export const sentLetterSchema = threadSchema.extend({ letter: letterSchema });

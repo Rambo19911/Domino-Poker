@@ -7,6 +7,7 @@ import { keyboardStays } from "../../lib/friends/focus";
 import type { FriendTexts } from "../../lib/friends/texts";
 import { useDeed } from "../../lib/friends/useDeed";
 import type { AppStrings } from "../../lib/i18n";
+import { useSwitches } from "../../lib/switches/useSwitches";
 import { Dialog } from "../Dialog";
 import { Button } from "../ui/Button";
 
@@ -28,6 +29,7 @@ export interface AskFirstProps {
 /** Asks before a friend is removed or somebody is blocked, and says what a block does. */
 export function AskFirst({ deed, person, token, labels, words, playClick, onDone, onClose }: AskFirstProps) {
   const { send, isBusy, problem } = useDeed(token, person);
+  const { isSettled, isOn } = useSwitches();
   const { name } = person;
   const said = problem && saidOf(problem, name, words);
   const stay = (): void => {
@@ -45,7 +47,7 @@ export function AskFirst({ deed, person, token, labels, words, playClick, onDone
   return (
     <Dialog ariaLabelledBy="ask-first-title" className="alertDialog askFirst" onEscape={stay}>
       <h2 id="ask-first-title">{words(deed === "block" ? "blockAsk" : "removeAsk", { name })}</h2>
-      {deed === "block" ? <p>{words("blockMeansFirst")}</p> : null}
+      {deed === "block" ? <p>{words(isSettled && isOn("letters") ? "blockMeans" : "blockMeansFirst")}</p> : null}
       {said === null ? null : <p className="personProblem" role="alert">{said}</p>}
       <div className="dialogActions">
         <Button variant="secondary" data-autofocus="" onClick={stay}>{labels.cancel}</Button>

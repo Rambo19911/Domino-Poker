@@ -6,3 +6,9 @@ export interface OpenedTalk {
   /** They have pressed to write to them, not to read: the keyboard goes to the field. */
   readonly toWrite: boolean;
 }
+
+/** The talk the player tells the administrator of. */
+export interface ReportedTalk {
+  readonly person: social.Person;
+  readonly threadId: string;
+}

@@ -101,13 +101,23 @@
   display: none;
 }
 
-/* Without a talk and without anybody of today there is no list: the envelope has the whole window. */
+/* Without a talk and without anybody of today there is no list: the envelope has the whole window, and under it stands the choice. */
+.ltPane:has(> .ltList > .ltRows:empty) {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+
 .ltList:has(> .ltRows:empty) {
+  order: 1;
+  align-items: center;
+  border: 0;
+}
+
+.ltList > .ltRows:empty {
   display: none;
 }
 
-.ltPane:has(> .ltList > .ltRows:empty) {
-  grid-template-columns: minmax(0, 1fr);
+.ltRows:empty + .ltWho {
+  width: min(370px, 100%);
 }
 
 /* A talk is lit from one edge of the column to the other. */
@@ -171,9 +181,80 @@
   line-height: 18px;
 }
 
-/* The people of today stand apart from the talks over them. */
-.ltRows > ul + .ltMet {
+/* The parts of the list stand apart. */
+.ltRows > * + section {
   margin-top: 12px;
+}
+
+/* Who may write to the player: one of three, under the list and always in sight. */
+.ltWho {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, auto) minmax(34px, 1fr);
+  gap: 2px 4px;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 18px 24px var(--side);
+}
+
+.ltWho > h3 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.ltWho > .uiIconButton {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+}
+
+.ltWho .reliefIcon {
+  --size: 22px;
+}
+
+.ltWho > [role="radiogroup"] {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-column: 1 / -1;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--muted-rgb) / 0.2);
+}
+
+.ltWho label {
+  position: relative;
+  display: grid;
+  min-height: 40px;
+  place-items: center;
+  border-radius: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ltWho label:has(:checked) {
+  background: rgb(var(--primary-rgb) / 0.24);
+  font-weight: 700;
+}
+
+.ltWho label:has(:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .ltWho label:not(:has(:checked)):hover {
+    background: rgb(var(--primary-rgb) / 0.07);
+  }
+}
+
+.ltWho > [role="alert"] {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  font-size: 14px;
 }
 
 .ltTalk {
@@ -223,6 +304,54 @@
   height: 40px;
   border: 0;
   background: none;
+}
+
+/* In the place of the field, and as high. */
+.ltFoot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 15px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.ltAnswer {
+  gap: 4px;
+  justify-content: start;
+  color: var(--text-primary);
+  text-align: start;
+}
+
+.ltAnswer > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ltAnswer > .yesNo.uiIconButton {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.ltAnswer .iconSvg {
+  width: 30px;
+  height: 30px;
+}
+
+/* ── What the player tells the administrator ── */
+.ltReport form > p {
+  margin: 0 0 14px;
+}
+
+.ltReport form > .personProblem {
+  margin: 10px 0 0;
 }
 
 /* ── The letters, each in a bubble ── */
@@ -369,6 +498,19 @@
   .writeSign.uiIconButton {
     width: 40px;
     height: 40px;
+  }
+
+  .ltWho {
+    padding: 0 14px 14px var(--side);
+  }
+
+  .ltWho > .uiIconButton {
+    width: 40px;
+    height: 40px;
+  }
+
+  .ltWho label {
+    min-height: 44px;
   }
 
   /* Over those of today's tables it has the room they leave, and is never without one. */

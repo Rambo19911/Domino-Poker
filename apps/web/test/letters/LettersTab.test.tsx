@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { LETTERS_CONFIG, type Letters, type PublicKey, type social } from "@domino-poker/shared";
+import { LETTERS_CONFIG, type Letters, type LettersFrom, type MayWrite, type PublicKey, type Reported, type social } from "@domino-poker/shared";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -19,8 +19,12 @@ const post = {
   read: {} as Record<string, number>,
   /** Of a talk that is not simply open. */
   states: {} as Record<string, social.ThreadRow["state"]>,
+  /** Where the player may not simply write. */
+  may: {} as Record<string, MayWrite>,
+  from: "all" as LettersFrom,
+  reports: "reported" as Reported["answer"],
   met: [] as readonly string[],
-  /** What the next letter comes to, if it does not go. */
+  /** What the next letter, answer, choice or report comes to, if it does not go. */
   refuses: null as { readonly status: number; readonly error: string } | null,
   isAway: false,
   sent: [] as (readonly [path: string, body: unknown])[]
@@ -32,35 +36,46 @@ const thread = (name: string): social.ThreadRow => {
   const readSeq = post.read[name] ?? 0;
   return { id: `talk-${name}`, with: person(name), state: post.states[name] ?? "open", last, unread: letters.filter(({ seq, mine }) => !mine && seq > readSeq).length, readSeq };
 };
-const lists = (): Letters => ({
-  threads: Object.keys(post.talks).map(thread).filter((one) => one.state !== "gone").sort((a, b) => b.last.at - a.last.at),
-  requests: [],
-  from: "all"
-});
-const unread = () => ({ letters: lists().threads.reduce((sum, one) => sum + one.unread, 0), requests: 0 });
+const lists = (): Letters => {
+  const all = Object.keys(post.talks).map(thread).sort((a, b) => b.last.at - a.last.at);
+  return { threads: all.filter(({ state }) => state === "open" || state === "waits"), requests: all.filter(({ state }) => state === "asks"), from: post.from };
+};
+const unread = () => ({ letters: lists().threads.reduce((sum, one) => sum + one.unread, 0), requests: lists().requests.length });
 
 function answer(path: string, body: unknown): Response | null {
   if (body !== null) post.sent.push([path, body]);
   if (post.isAway) return null;
-  const asked = body as { readonly to: PublicKey; readonly text: string; readonly threadId: string; readonly seq: number; readonly targetLanguage: string };
+  const asked = body as { readonly to: PublicKey; readonly text: string; readonly threadId: string; readonly seq: number; readonly targetLanguage: string; readonly accept: boolean; readonly from: LettersFrom };
   if (path === "") return Response.json(lists());
   if (path === "/met") return Response.json({ met: post.met.map(person) });
   if (path.startsWith("/with/")) {
     const [key, before] = path.slice("/with/".length).split("?before=");
     const name = nameOf(key);
     const letters = post.talks[name] ?? [];
-    return Response.json({ thread: letters.length === 0 ? null : thread(name), letters: letters.filter(({ seq }) => before === undefined || seq < Number(before)).slice(-LETTERS_CONFIG.pageLetters), may: "open" });
+    const isThere = letters.length > 0 && post.states[name] !== "gone";
+    return Response.json({ thread: isThere ? thread(name) : null, letters: isThere ? letters.filter(({ seq }) => before === undefined || seq < Number(before)).slice(-LETTERS_CONFIG.pageLetters) : [], may: post.may[name] ?? "open" });
+  }
+  if (path !== "/read" && path !== "/translate" && post.refuses !== null) return Response.json({ error: post.refuses.error }, { status: post.refuses.status });
+  if (path === "/settings") {
+    post.from = asked.from;
+    return Response.json({ from: post.from });
   }
   if (path === "/send") {
-    if (post.refuses !== null) return Response.json({ error: post.refuses.error }, { status: post.refuses.status });
     const name = nameOf(asked.to);
     const said = letter((post.talks[name]?.at(-1)?.seq ?? 0) + 1, asked.text, true);
     post.talks[name] = [...(post.talks[name] ?? []), said];
+    if (post.may[name] === "request") [post.states[name], post.may[name]] = ["waits", "waits"];
     return Response.json({ letter: said, thread: thread(name) });
   }
   const name = asked.threadId.slice("talk-".length);
   if (path === "/read") {
     post.read[name] = asked.seq;
+    return Response.json({ thread: thread(name) });
+  }
+  if (path === "/report") return Response.json({ answer: post.reports });
+  if (path === "/answer") {
+    // Only the first answer counts.
+    if (post.states[name] === "asks") post.states[name] = asked.accept ? "open" : "gone";
     return Response.json({ thread: thread(name) });
   }
   return Response.json({ translatedText: `${asked.targetLanguage}: ${post.talks[name]!.find(({ seq }) => seq === asked.seq)!.text}` });
@@ -72,14 +87,16 @@ function comes(name: string, text: string): void {
   post.talks[name] = [...(post.talks[name] ?? []), said];
   tell({ type: "SOCIAL_LETTER", letter: said, thread: thread(name), notice: true, unread: unread() });
 }
-/** The talk leaves the player's list. */
-function goes(name: string): void {
-  post.states[name] = "gone";
-  tell({ type: "SOCIAL_THREAD", thread: { ...thread(name), unread: 0 }, unread: unread() });
+/** How a talk stands has changed elsewhere, and every page is told. */
+function becomes(name: string, how: social.ThreadRow["state"]): void {
+  post.states[name] = how;
+  tell({ type: "SOCIAL_THREAD", thread: { ...thread(name), ...(how === "gone" ? { unread: 0 } : {}) }, unread: unread() });
 }
+/** The talk leaves the player's list. */
+const goes = (name: string): void => becomes(name, "gone");
 
 beforeEach(() => {
-  Object.assign(post, { talks: { Anna: [letter(1, "Dobry wieczór"), letter(3, "Hello", true)], Ben: [letter(2, "Good luck")] }, read: { Anna: 1 }, states: {}, met: [], refuses: null, isAway: false, sent: [] });
+  Object.assign(post, { talks: { Anna: [letter(1, "Dobry wieczór"), letter(3, "Hello", true)], Ben: [letter(2, "Good luck")] }, read: { Anna: 1 }, states: {}, may: {}, from: "all", reports: "reported", met: [], refuses: null, isAway: false, sent: [] });
   server.letters = answer;
 });
 
@@ -261,7 +278,7 @@ describe("a talk", () => {
     server.off = ["privateTranslate"];
     await openLetters();
     expect(pane()!.querySelector(".mpChatTranslateButton")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "How friends work" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "How friends work" })[0]!);
     const rules = screen.getByRole("dialog", { name: "How friends work" }).textContent!;
     expect([rules.includes("90 days"), rules.includes("Google")]).toEqual([true, false]);
   });
@@ -300,6 +317,334 @@ describe("a talk", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await settle();
     expect([pane()!.getAttribute("aria-label"), field().value]).toEqual(["Ben", "Half a"]);
+  });
+});
+
+/** The field to write in; null: there is none. */
+const ownField = (): HTMLInputElement | null => pane()!.querySelector("input");
+const foot = (): string | undefined => pane()!.querySelector(".ltFoot")?.textContent ?? undefined;
+const press = async (name: string | RegExp): Promise<void> => {
+  fireEvent.click(within(pane()!).getByRole("button", { name }));
+  await settle();
+};
+
+describe("a stranger's request", () => {
+  const requests = (): HTMLElement | null => screen.queryByRole("region", { name: "Requests" });
+  beforeEach(() => {
+    post.talks.Dora = [{ ...letter(1, "Good game! Once more?"), at: NOW }];
+    post.states.Dora = "asks";
+  });
+  const openRequest = async (options: Parameters<typeof open>[0] = {}): Promise<void> => {
+    await openLetters(options);
+    fireEvent.click(talkRow("Dora"));
+    await settle();
+  };
+
+  it("stands over the letters, and is neither opened nor read by itself", async () => {
+    await openLetters();
+    expect(talks()).toEqual(["Dora: Good game! Once more?", "Anna: You: Hello", "Ben: Good luck"]);
+    expect(within(requests()!).getAllByRole("button")).toEqual([talkRow("Dora")]);
+    expect(within(screen.getByRole("region", { name: "Letters" })).getAllByRole("button")).toEqual([talkRow("Anna"), talkRow("Ben")]);
+    expect(pane()!.getAttribute("aria-label")).toBe("Anna");
+    expect(bodies("/read")).toEqual([]);
+  });
+
+  it("is not opened by itself where it is all there is", async () => {
+    post.talks = { Dora: post.talks.Dora! };
+    await openLetters();
+    expect([pane(), talks()]).toEqual([null, ["Dora: Good game! Once more?"]]);
+    expect(bodies("/read")).toEqual([]);
+  });
+
+  it("is counted on the tab beside the letters that are new", async () => {
+    await open({ tells: [{ ...state(), unread: { letters: 1, requests: 2, team: 0, teamRequests: 0, friends: 0 } }] });
+    expect(screen.getByRole("tablist").getAttribute("aria-label")).toBe("Friends and letters. Letters, 3 new");
+  });
+
+  it("has no field before the yes, not for a moment; with it there is one, and the talk is among the letters", async () => {
+    await openLetters();
+    server.delay = 200;
+    fireEvent.click(talkRow("Dora"));
+    expect([ownField(), foot()]).toEqual([null, "Dora wants to write to you"]);
+    await settle(500);
+    server.delay = 0;
+    expect([said(), ownField(), foot()]).toEqual([["Good game! Once more?"], null, "Dora wants to write to you"]);
+    within(pane()!).getByRole("button", { name: "Accept Dora wants to write to you" }).focus();
+    await press("Accept Dora wants to write to you");
+    expect(bodies("/answer")).toEqual([{ threadId: "talk-Dora", accept: true }]);
+    expect([requests(), foot(), talks()[0]]).toEqual([null, undefined, "Dora: Good game! Once more?"]);
+    expect(document.activeElement).toBe(field());
+    await write("With pleasure");
+    expect(said()).toEqual(["Good game! Once more?", "With pleasure"]);
+  });
+
+  it("is gone after a no, and the keyboard is on the tab", async () => {
+    await openRequest();
+    within(pane()!).getByRole("button", { name: "Decline Dora wants to write to you" }).focus();
+    await press("Decline Dora wants to write to you");
+    expect(bodies("/answer")).toEqual([{ threadId: "talk-Dora", accept: false }]);
+    expect([talks(), pane()!.getAttribute("aria-label")]).toEqual([["Anna: You: Hello", "Ben: Good luck"], "Anna"]);
+    expect(document.activeElement).toBe(tab("Letters"));
+  });
+
+  it("is as the first answer has it when another page was faster, whether this page was told or not", async () => {
+    await openRequest();
+    post.states.Dora = "open";
+    await press("Decline Dora wants to write to you");
+    expect([pane()!.getAttribute("aria-label"), foot(), ownField() !== null]).toEqual(["Dora", undefined, true]);
+
+    post.talks.Carl = [letter(1, "Hello")];
+    becomes("Carl", "asks");
+    fireEvent.click(talkRow("Carl"));
+    await settle();
+    post.states.Carl = "gone";
+    await press("Accept Carl wants to write to you");
+    expect([talks().length, pane()!.getAttribute("aria-label")]).toEqual([3, "Dora"]);
+  });
+
+  it("is answered on this page too when it was answered on another", async () => {
+    await openRequest();
+    becomes("Dora", "open");
+    await settle();
+    expect([foot(), ownField() !== null, requests()]).toEqual([undefined, true, null]);
+  });
+
+  it("goes when its writer has no account any more, whatever is pressed", async () => {
+    await openRequest();
+    delete post.talks.Dora;
+    post.refuses = { status: 404, error: "not_found" };
+    await press("Accept Dora wants to write to you");
+    expect([talks(), pane()!.getAttribute("aria-label")]).toEqual([["Anna: You: Hello", "Ben: Good luck"], "Anna"]);
+  });
+
+  it("stays when the answer did not arrive, and says so", async () => {
+    await openRequest();
+    for (const [refuses, why] of [
+      [{ status: 429, error: "rate_limited" }, "Too many tries. Wait a moment."],
+      [{ status: 500, error: "internal_error" }, "That did not work. Try again."]
+    ] as const) {
+      post.refuses = refuses;
+      await press("Accept Dora wants to write to you");
+      expect([within(pane()!).getByRole("alert").textContent, ownField()]).toEqual([why, null]);
+    }
+    post.refuses = null;
+    await press("Accept Dora wants to write to you");
+    expect([foot(), ownField() !== null]).toEqual([undefined, true]);
+  });
+
+  it("is answered once, however often the sign is pressed", async () => {
+    await openRequest();
+    server.delay = 100;
+    for (let n = 0; n < 3; n += 1) fireEvent.click(within(pane()!).getByRole("button", { name: /^Accept/u }));
+    await settle(500);
+    expect(bodies("/answer")).toHaveLength(1);
+  });
+
+  it("is not shown from somebody who is blocked", async () => {
+    server.lists = listsOf(["Ben"], { blocked: ["Dora"] });
+    await openLetters();
+    expect([requests(), talks()]).toEqual([null, ["Anna: You: Hello", "Ben: Good luck"]]);
+  });
+
+  it("on a phone leads back to the list after a no, without the envelope while there is another", async () => {
+    onPhone();
+    post.talks = { Dora: post.talks.Dora!, Carl: [letter(1, "Hello")] };
+    post.states.Carl = "asks";
+    await openRequest();
+    await press("Decline Dora wants to write to you");
+    expect([isListSeen(), pane(), talks()]).toEqual([true, null, ["Carl: Hello"]]);
+    expect(screen.queryByText("No letters yet")).toBeNull();
+    expect(document.activeElement).toBe(tab("Letters"));
+  });
+});
+
+describe("who the player may not write to", () => {
+  it("has the reason in the place of the field", async () => {
+    await openLetters();
+    for (const [may, why] of [["closed", "Ben is not taking letters."], ["not_allowed", "You can write to Ben only after a game together."], ["waits", "Ben has not accepted yet"]] as const) {
+      post.may.Ben = may;
+      fireEvent.click(talkRow("Ben"));
+      await settle();
+      expect([foot(), ownField()]).toEqual([why, null]);
+      fireEvent.click(talkRow("Anna"));
+      await settle();
+      expect([foot(), ownField() !== null]).toEqual([undefined, true]);
+    }
+  });
+
+  it("is a stranger after the first letter, until the yes", async () => {
+    post.met = ["Dora"];
+    post.may.Dora = "request";
+    await openLetters();
+    fireEvent.click(screen.getByRole("button", { name: "Write to Dora" }));
+    await settle();
+    await write("Good game!");
+    expect([said(), foot(), ownField()]).toEqual([["Good game!"], "Dora has not accepted yet", null]);
+    expect(document.activeElement, "what had the keyboard is gone").toBe(pane()!.querySelector(".talkFeed"));
+    post.may.Dora = "open";
+    becomes("Dora", "open");
+    await settle();
+    expect([foot(), ownField() !== null]).toEqual([undefined, true]);
+  });
+
+  it("learns nothing of a block or a no: the letter goes on waiting", async () => {
+    post.talks.Dora = [letter(1, "Good game!", true)];
+    [post.states.Dora, post.may.Dora] = ["waits", "closed"];
+    await openLetters();
+    fireEvent.click(talkRow("Dora"));
+    await settle();
+    expect(foot()).toBe("Dora has not accepted yet");
+  });
+
+  it("is a friend from the moment they become one", async () => {
+    post.may.Ben = "not_allowed";
+    await openLetters();
+    fireEvent.click(talkRow("Ben"));
+    await settle();
+    post.may.Ben = "open";
+    tell(news("accepted", "Anna"));
+    await settle();
+    expect(ownField()).toBeNull();
+    tell(news("accepted", "Ben"));
+    await settle();
+    expect(ownField()).not.toBeNull();
+  });
+});
+
+describe("the choice who may write", () => {
+  const choice = (name: string): HTMLInputElement => within(screen.getByRole("radiogroup", { name: "Who may write to me" })).getByRole("radio", { name });
+  const chosen = (): string[] => ["Everybody", "Friends", "Nobody"].filter((name) => choice(name).checked);
+
+  it("is as the server has it, and a press changes it there", async () => {
+    post.from = "friends";
+    await openLetters();
+    expect(chosen()).toEqual(["Friends"]);
+    fireEvent.click(choice("Nobody"));
+    expect(chosen(), "at once").toEqual(["Nobody"]);
+    await settle();
+    expect([chosen(), post.from, bodies("/settings")]).toEqual([["Nobody"], "none", [{ from: "none" }]]);
+    tell(state());
+    await settle();
+    expect(chosen()).toEqual(["Nobody"]);
+  });
+
+  it("is the last one of those pressed while the first is on its way, and only that one is sent", async () => {
+    await openLetters();
+    server.delay = 100;
+    fireEvent.click(choice("Friends"));
+    await settle();
+    for (const name of ["Nobody", "Friends", "Nobody"]) fireEvent.click(choice(name));
+    await settle(1_000);
+    expect([chosen(), bodies("/settings")]).toEqual([["Nobody"], [{ from: "friends" }, { from: "none" }]]);
+  });
+
+  it("is what it was when it did not arrive, and says so", async () => {
+    await openLetters();
+    post.refuses = { status: 500, error: "internal_error" };
+    fireEvent.click(choice("Nobody"));
+    await settle();
+    expect(chosen()).toEqual(["Everybody"]);
+    expect(screen.getByRole("alert").textContent).toBe("That did not work. Try again.");
+    post.refuses = null;
+    fireEvent.click(choice("Nobody"));
+    await settle();
+    expect([chosen(), screen.queryByRole("alert")]).toEqual([["Nobody"], null]);
+  });
+
+  it("is not there before it is known", async () => {
+    post.isAway = true;
+    await openLetters();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+
+  it("has the rules beside it, for they alone say who everybody is", async () => {
+    await openLetters();
+    const beside = screen.getByRole("radiogroup").parentElement!;
+    fireEvent.click(within(beside).getByRole("button", { name: "How friends work" }));
+    expect(screen.getByRole("dialog", { name: "How friends work" }).textContent).toContain("last 24 hours");
+  });
+});
+
+describe("the menu of a talk", () => {
+  const choose = async (word: string): Promise<void> => {
+    fireEvent.click(within(pane()!).getByRole("button", { name: "Anna: more" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: word }));
+    await settle();
+  };
+  const reportWindow = (): HTMLElement | null => screen.queryByRole("dialog", { name: /^(?:Report Anna\?|Report sent\.|You have already reported this talk\.)$/u });
+  const why = (): HTMLElement => within(reportWindow()!).getByRole("textbox", { name: "What happened" });
+  const send = async (reason: string): Promise<void> => {
+    fireEvent.change(why(), { target: { value: reason } });
+    fireEvent.click(within(reportWindow()!).getByRole("button", { name: "Report" }));
+    await settle();
+  };
+
+  it("blocks after a question that speaks of letters, and the talk is gone", async () => {
+    server.replies = { block: "blocked" };
+    await openLetters();
+    await choose("Block");
+    const question = screen.getByRole("dialog", { name: "Block Anna?" });
+    expect(question.textContent).toContain("neither of you can write a letter to the other");
+    server.lists = listsOf(["Ben", "Carl"], { blocked: ["Anna"] });
+    fireEvent.click(within(question).getByRole("button", { name: "Block" }));
+    await settle();
+    expect(server.sent).toEqual([{ path: "block", player: keyOf("Anna") }]);
+    expect([talks(), pane()!.getAttribute("aria-label")]).toEqual([["Ben: Good luck"], "Ben"]);
+    expect(screen.queryByRole("dialog", { name: "Block Anna?" })).toBeNull();
+  });
+
+  it("reports in the player's own words, and says that it has gone", async () => {
+    await openLetters();
+    await choose("Report");
+    expect(reportWindow()!.textContent).toContain("The administrator will read the last 20 letters of this talk.");
+    const button = within(reportWindow()!).getByRole<HTMLButtonElement>("button", { name: "Report" });
+    expect(button.disabled).toBe(true);
+    fireEvent.change(why(), { target: { value: "   " } });
+    expect(button.disabled).toBe(true);
+    await send(" Rude words ");
+    expect(bodies("/report")).toEqual([{ threadId: "talk-Anna", reason: "Rude words" }]);
+    expect(within(reportWindow()!).getByRole("status").textContent).toBe("Report sent.");
+    expect(within(reportWindow()!).queryByRole("textbox")).toBeNull();
+    fireEvent.click(within(reportWindow()!).getByRole("button", { name: "Close" }));
+    expect([reportWindow(), pane()!.getAttribute("aria-label")]).toEqual([null, "Anna"]);
+  });
+
+  it("takes as many signs as the server does, as a player counts them", async () => {
+    await openLetters();
+    await choose("Report");
+    await send("\u{1F600}".repeat(LETTERS_CONFIG.reasonLength + 5));
+    expect(bodies("/report")).toEqual([{ threadId: "talk-Anna", reason: "\u{1F600}".repeat(LETTERS_CONFIG.reasonLength) }]);
+  });
+
+  it("says that the talk is reported already, and keeps the words when they did not go", async () => {
+    await openLetters();
+    await choose("Report");
+    post.refuses = { status: 429, error: "rate_limited" };
+    await send("Rude words");
+    expect(within(reportWindow()!).getByRole("alert").textContent).toBe("Too many tries. Wait a moment.");
+    expect((why() as HTMLInputElement).value).toBe("Rude words");
+    [post.refuses, post.reports] = [null, "already"];
+    await send("Rude words");
+    expect(within(reportWindow()!).getByRole("status").textContent).toBe("You have already reported this talk.");
+  });
+
+  it("has no report where nobody has written", async () => {
+    await openLetters();
+    post.met = [];
+    fireEvent.click(tab("Friends"));
+    fireEvent.click(screen.getByRole("button", { name: "Write to Carl" }));
+    await settle();
+    fireEvent.click(within(pane()!).getByRole("button", { name: "Carl: more" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Block"]);
+  });
+
+  it("is gone with its windows when letters are switched off", async () => {
+    await openLetters();
+    await choose("Report");
+    tell({ type: "SOCIAL_SWITCHES", off: ["letters"] });
+    await settle(500);
+    expect([reportWindow(), pane()]).toEqual([null, null]);
+    expect(screen.getByRole("heading", { name: "3 of 100 friends" })).toBeTruthy();
   });
 });
 

@@ -387,9 +387,13 @@ const LETTERS = (() => {
   const letters = said.map((text, nth): social.Letter => ({ seq: nth + 1, at: now - (said.length - nth) * 50 * 60_000, mine: nth === 1 || nth === 2, text }));
   const row = (name: string, last: social.ThreadRow["last"], unread: number): social.ThreadRow => ({ id: `talk-${name}`, with: { u: keyOf(name), name, avatar: "avatar-04" }, state: "open", last, unread, readSeq: 3 });
   const threads = [row("Aleks77", letters[3]!, 0), row("Long_Name_Of_20_Char", { at: now - 86_400_000, mine: false, text: said[1]! }, 12), row("Benita", { at: now - 9 * 86_400_000, mine: true, text: "See you on Saturday" }, 0)];
+  const hello = { seq: 1, at: now - 20 * 60_000, mine: false, text: "Good evening! That was a fine game, the last trick most of all. Shall we play again on Saturday?" };
+  const request: social.ThreadRow = { ...row("Fine_Name_Of_Twenty_", hello, 1), state: "asks", readSeq: 0 };
   return {
     list: { threads, requests: [], from: "all" } satisfies Letters,
     talk: { thread: threads[0]!, letters, may: "open" } satisfies Talk,
+    request,
+    requested: { thread: request, letters: [hello], may: "open" } satisfies Talk,
     met: { met: personsOf("Gatis_G", "Another_Long_Name_20", "Wwwwwwwwwwwwwwwwwwww") }
   };
 })();
@@ -698,7 +702,7 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await friends.locator(".mpChatTranslateButton").first().click();
     await expect(friends.locator(".mpChatTranslation")).toBeVisible();
     await look("friends-letters-talk", friends, EVERY_THEME);
-    await friends.getByRole("button", { name: friendTexts(look.language as Locale)("rulesFirst") }).click();
+    await friends.locator(".friendsHead").getByRole("button", { name: friendTexts(look.language as Locale)("rulesFirst") }).click();
     const rules = page.locator(".rulesDialog");
     await expect(rules).toContainText(t("rulesTranslate"));
     await look("friends-rules-letters", rules);
@@ -709,6 +713,42 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await friends.getByRole("tab").last().click();
     await expect(friends.locator('.decor[data-place="noWords"] .decorPicture')).toHaveAttribute("data-ready", /.*/u);
     await look("friends-letters-nobody", friends);
+  },
+
+  "a stranger's letter, and a report": async (page, look) => {
+    await signIn(page);
+    await mockSocial(page, { online: FRIENDS_HERE, unread: { letters: 12, requests: 1, team: 0, teamRequests: 0, friends: 0 } });
+    const t = letterTexts(look.language as Locale);
+    const { request, requested, talk } = LETTERS;
+    const answers: Record<string, unknown> = {
+      ...accountAnswers(look.language), "/switches": { off: [] }, "/friends": FRIENDS, "/friends/invited": NOBODY_CAME, "/letters": { ...LETTERS.list, requests: [request] }, "/letters/met": LETTERS.met,
+      [`/letters/with/${keyOf("Aleks77")}`]: { ...talk, thread: { ...talk.thread, state: "waits" }, may: "waits" }, [`/letters/with/${request.with.u}`]: requested, "/letters/report": { answer: "reported" }
+    };
+    await serve(page, answers);
+    await page.goto("/");
+    const friends = await open(friendsOf(page), page.locator(".friendsDialog"));
+    await friends.getByRole("tab").last().click();
+    const asks = friends.locator(".ltThread").first();
+    await expect(friends.getByRole("radiogroup")).toBeVisible();
+    if (look.phone) {
+      await look("friends-letters-asked", friends);
+      await friends.locator(".ltThread").nth(1).click();
+    }
+    await expect(friends.locator(".ltTalk .ltFoot")).toContainText("Aleks77");
+    await look("friends-letters-waits", friends);
+    if (look.phone) await friends.locator(".ltBack").click();
+    await asks.click();
+    await expect(friends.locator(".ltAnswer")).toBeVisible();
+    await look("friends-letters-request", friends, EVERY_THEME);
+    await friends.getByRole("button", { name: t("more", { name: request.with.name }) }).click();
+    await look("friends-more", friends.locator(".moreMenuItems"));
+    await friends.getByRole("menuitem", { name: t("report") }).click();
+    const report = page.locator(".ltReport");
+    await report.getByRole("textbox").fill("Rude words");
+    await look("letters-report", report);
+    await report.getByRole("button", { name: t("report") }).click();
+    await expect(report.getByRole("status")).toBeVisible();
+    await look("letters-reported", report);
   },
 
   "the windows over a team": async (page, look) => {

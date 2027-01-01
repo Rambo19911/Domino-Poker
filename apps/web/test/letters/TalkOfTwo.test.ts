@@ -1,6 +1,7 @@
 import { LETTERS_CONFIG, type social, type Talk } from "@domino-poker/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { footOf } from "../../lib/letters/footOf";
 import { TalkOfTwo } from "../../lib/letters/TalkOfTwo";
 import { withThread } from "../../lib/letters/useLetters";
 import { keyOf } from "../publicKey";
@@ -128,6 +129,50 @@ describe("the letters of two", () => {
     await talk.ask();
     await talk.turnBack();
     expect([span(talk), talk.get().hasFailed]).toEqual([[71, 120, "whole"], true]);
+  });
+});
+
+describe("a request", () => {
+  it("is one before the server has answered, and what was asked before the yes does not bring it back", async () => {
+    const answers: ((answer: Response) => void)[] = [];
+    vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => answers.push(resolve)));
+    const talk = new TalkOfTwo("token", BEN.u, row(id, 1, "asks"));
+    const first = talk.ask();
+    expect(footOf(talk.get())).toBe("answer");
+    const yes = talk.answer(true);
+    has = 1;
+    answers[1]!(Response.json({ thread: row(id, 1) }));
+    expect(await yes).toBeNull();
+    expect(footOf(talk.get())).toBe("field");
+    answers[0]!(Response.json({ ...page(), thread: row(id, 1, "asks") }));
+    await first;
+    expect(footOf(talk.get())).toBe("field");
+    // It has asked anew by itself, for the letters were in the answer that came too late.
+    answers.slice(2).forEach((answer) => answer(Response.json(page())));
+    await vi.waitFor(() => expect([span(talk), footOf(talk.get())]).toEqual([[1, 1, "whole"], "field"]));
+  });
+
+  it("that was declined while there was no connection is gone, and a talk that never began is not", async () => {
+    const answer = async () => Response.json({ thread: null, letters: [], may: "open" } satisfies Talk);
+    vi.stubGlobal("fetch", answer);
+    for (const [thread, state] of [[row(id, 1, "asks"), "gone"], [undefined, null]] as const) {
+      const talk = new TalkOfTwo("token", BEN.u, thread);
+      await talk.ask();
+      expect(talk.get().state).toBe(state);
+    }
+  });
+});
+
+describe("what stands at the foot of a talk", () => {
+  it.each([
+    [null, null, "field"], [null, "request", "field"], [null, "not_allowed", "not_allowed"], [null, "closed", "closed"],
+    ["open", "open", "field"], ["open", "closed", "closed"],
+    ["asks", "open", "answer"], ["asks", "closed", "answer"],
+    ["waits", null, "waits"], ["waits", "waits", "waits"], ["waits", "closed", "waits"],
+    // They have become friends meanwhile.
+    ["waits", "open", "field"]
+  ] as const)("%s, %s: %s", (state, may, foot) => {
+    expect(footOf({ state, may })).toBe(foot);
   });
 });
 

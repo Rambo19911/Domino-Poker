@@ -155,7 +155,7 @@ test.describe("by name", () => {
     await friendsWindow(annas).getByRole("button", { name: `${ben.name}: more` }).click();
     await annas.getByRole("menuitem", { name: "Block" }).click();
     const question = annas.getByRole("dialog", { name: `Block ${ben.name}?` });
-    await expect(question).toContainText("neither of you can add the other");
+    await expect(question).toContainText("neither of you can write a letter to the other");
     await button(question, "Block").click();
     await expect(row(annas, ben)).toHaveCount(0);
     await expect(row(bens, anna)).toHaveCount(0);

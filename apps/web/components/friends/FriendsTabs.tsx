@@ -16,7 +16,7 @@ const sign = (count: number): string | undefined => (count > 0 ? `"${count}"` : 
 /** The two parts of the window. What waits in the one that is not open stands on its tab as a number, and in the row's name for who hears the page. */
 export function FriendsTabs({ selected, words, t, onSelect }: { readonly selected: FriendsTab; readonly words: FriendTexts; readonly t: LetterTexts; readonly onSelect: (tab: FriendsTab) => void }) {
   const asks = useSocial((now) => (selected === "friends" ? 0 : (now?.unread.friends ?? 0)));
-  const letters = useSocial((now) => (selected === "letters" ? 0 : (now?.unread.letters ?? 0)));
+  const letters = useSocial((now) => (selected === "letters" || now === null ? 0 : now.unread.letters + now.unread.requests));
   const said = [words("title"), ...(asks > 0 ? [words("somebodyAsks")] : []), ...(letters > 0 ? [t("tabNew", { count: letters })] : [])];
   return (
     <div className="friendsTabs" style={{ "--friends-wait": sign(asks), "--letters-wait": sign(letters) } as CSSProperties}>

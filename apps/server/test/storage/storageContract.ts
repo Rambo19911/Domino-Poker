@@ -8893,6 +8893,25 @@ export function runStoragePortContract(label: string, setup: ContractSetup): voi
         expect((await list("bob")).sort()).toEqual(["ANN open 1", "CAT asks 1"]);
       });
 
+      it("a yes to somebody who was blocked just before opens nothing, and who asked is told of nothing", async () => {
+        const { thread } = await written(ask("ann", "bob", "Hello"));
+        const reader = { userId: "bob", threadId: thread.id };
+        await block("bob", "ann");
+        expect(await letters.answer(reader, true, NOW)).toMatchObject({ isNew: false, thread: { state: "gone" }, other: { thread: { state: "waits" } } });
+        expect(await ask("ann", "bob", "Hello?")).toBe("waits");
+        // The block is taken back: the letter still waits for its answer.
+        await query("DELETE FROM user_blocks");
+        expect(await list("bob")).toEqual(["ANN asks 1"]);
+        expect(await letters.answer(reader, true, NOW)).toMatchObject({ isNew: true, thread: { state: "open" } });
+      });
+
+      it("everybody an account has a talk with is named, also where the talk is off its own list", async () => {
+        await write("ann", "bob", "Hello");
+        const { thread } = await written(ask("cat", "ann", "Hello"));
+        await letters.answer({ userId: "ann", threadId: thread.id }, false, NOW);
+        expect((await Promise.all(["ann", "bob", "cat", "nobody"].map((id) => letters.talksOf(id)))).map((others) => [...others].sort())).toEqual([["bob", "cat"], ["ann"], ["ann"], []]);
+      });
+
       it("a letter sent again, or many times at once, is one; the other's under the same id is another", async () => {
         const answers = await Promise.all([1, 2, 3, 4].map(() => written(write("ann", "bob", "Hello", { sentId: "one" }))));
         const letter = { seq: 1, at: NOW, mine: true, text: "Hello" };

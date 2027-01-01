@@ -1,4 +1,5 @@
 import type { AuthStore } from "../auth/AuthStore.js";
+import type { LetterService } from "../letters/LetterService.js";
 import { letterSums, type LetterSums } from "../storage/LetterStore.js";
 import type { GameStatsAggregateRow, PlayerStatsStore } from "../storage/PlayerStatsStore.js";
 import type { ScriptRunner } from "../storage/script.js";
@@ -76,6 +77,8 @@ export class AdminPlayerGovernanceService {
     hub: AskedFriendsHub = () => undefined,
     /** Without teams an account leaves its own unheard. */
     private readonly teams: () => Pick<TeamsModule, "farewellTo"> | undefined = () => undefined,
+    /** Without letters nobody had a talk with it. */
+    private readonly letters: () => Pick<LetterService, "farewell"> | undefined = () => undefined,
     log: (line: string) => void = (line) => console.error(line)
   ) {
     this.asked = new AskedFriends(store, hub, log);
@@ -140,6 +143,7 @@ export class AdminPlayerGovernanceService {
       return "in_cup";
     }
     const tellAsked = await this.asked.of(userId);
+    const tellTalks = await this.letters()?.farewell(userId);
     // 2. Audit ar PILNU snapshot = backup. Tiek persistēts PIRMS destrukcijas; ja met → abort.
     await this.audit.record({
       action: "player.delete",
@@ -157,6 +161,7 @@ export class AdminPlayerGovernanceService {
     }
     // 5. Atvieno dzīvās WS sesijas (push, kā ban) — autentificēta WS nedrīkst pārdzīvot dzēšanu (Codex).
     this.onUserDeleted?.(userId);
+    tellTalks?.();
     await tellAsked();
     return "deleted";
   }

@@ -9,7 +9,7 @@ import { ownCodeIn, useFriendLists } from "../../lib/friends/useFriendLists";
 import { useFriendWords } from "../../lib/friends/useFriendWords";
 import { useInvited } from "../../lib/friends/useInvited";
 import type { AppStrings, Locale } from "../../lib/i18n";
-import type { OpenedTalk } from "../../lib/letters/openedTalk";
+import type { OpenedTalk, ReportedTalk } from "../../lib/letters/openedTalk";
 import { useIsPhonePortrait } from "../../lib/mobileStage";
 import type { Table } from "../../lib/shell/useInviteLink";
 import { useSwitches } from "../../lib/switches/useSwitches";
@@ -63,6 +63,7 @@ export function FriendsWindow(props: FriendsWindowProps) {
 function useParts(token: string | null, code: LettersCode | null, locale: Locale, playClick: () => void) {
   const [tab, setTab] = useState<FriendsTab>("friends");
   const [talk, setTalk] = useState<OpenedTalk | null>(null);
+  const [reported, setReported] = useState<ReportedTalk | null>(null);
   const t = useMemo(() => code?.letterTexts(locale) ?? null, [code, locale]);
   const click = useRef(playClick);
   click.current = playClick;
@@ -76,7 +77,7 @@ function useParts(token: string | null, code: LettersCode | null, locale: Locale
     playClick();
     setTab(next);
   };
-  return { letters, parts: token !== null && code && t ? { token, LettersTab: code.LettersTab, t, tab, choose, talk, setTalk } : null } as const;
+  return { letters, parts: token !== null && code && t ? { token, LettersTab: code.LettersTab, ReportWindow: code.ReportWindow, t, tab, choose, talk, setTalk, reported, setReported } : null } as const;
 }
 
 function Friends({ audio, labels, locale, token, ownAvatar, askedBefore = null, words, code, onJoin, onClose }: FriendsWindowProps & { readonly words: FriendTexts; readonly code: LettersCode | null }) {
@@ -93,6 +94,7 @@ function Friends({ audio, labels, locale, token, ownAvatar, askedBefore = null, 
     playClick();
     go();
   };
+  const showRules = press(() => setIsRulesOpen(true));
   const { parts, letters } = useParts(token, code, locale, playClick);
   const ways = useRowWays({ letters, labels, locale, words, token, ownAvatar, isPhone, onJoin, playClick, askFirst, showBlocked });
   const { said: invited, hasFailed: isInvitedUnknown } = useInvited(token);
@@ -104,7 +106,7 @@ function Friends({ audio, labels, locale, token, ownAvatar, askedBefore = null, 
         <Dialog ariaLabelledBy="friends-title" className="friendsDialog" onEscape={press(onClose)}>
           <header className="friendsHead">
             <Title parts={parts} words={words} />
-            <IconButton label={words("rulesFirst")} onClick={press(() => setIsRulesOpen(true))}>
+            <IconButton label={words("rulesFirst")} onClick={showRules}>
               <HelpIcon />
             </IconButton>
             <IconButton label={labels.close} onClick={press(onClose)}>
@@ -113,7 +115,7 @@ function Friends({ audio, labels, locale, token, ownAvatar, askedBefore = null, 
           </header>
           {parts?.tab === "letters" ? (
             <div {...panelOf("letters")} className="friendsPanel">
-              <parts.LettersTab token={parts.token} opened={parts.talk} onOpen={parts.setTalk} lists={lists} t={parts.t} ways={ways} />
+              <parts.LettersTab token={parts.token} opened={parts.talk} onOpen={parts.setTalk} lists={lists} t={parts.t} ways={ways} onReport={parts.setReported} onRules={showRules} />
             </div>
           ) : (
             <div {...(parts && panelOf("friends"))} className="friendsPane">
@@ -129,6 +131,11 @@ function Friends({ audio, labels, locale, token, ownAvatar, askedBefore = null, 
       <Presence open={asked !== null}>
         {asked && <AskFirst {...asked} token={token} labels={labels} words={words} playClick={playClick} onClose={() => setAsked(null)} />}
       </Presence>
+      {parts && (
+        <Presence open={parts.reported !== null}>
+          {parts.reported && <parts.ReportWindow {...parts.reported} token={parts.token} labels={labels} t={parts.t} playClick={playClick} onClose={() => parts.setReported(null)} />}
+        </Presence>
+      )}
       <Presence open={isBlockedOpen}>
         <BlockedWindow blocked={lists?.blocked ?? []} token={token} labels={labels} words={words} playClick={playClick} onClose={hideBlocked} />
       </Presence>

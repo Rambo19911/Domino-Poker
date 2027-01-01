@@ -11,6 +11,7 @@ import { AdminPlayerWriteService } from "./admin/AdminPlayerWriteService.js";
 import { AdminAnalyticsService } from "./admin/AdminAnalyticsService.js";
 import { UNKNOWN_COUNTRY, type CountryResolver } from "./admin/CountryResolver.js";
 import { GeoipCountryResolver } from "./admin/geoipCountryResolver.js";
+import { AdminPlayerGovernanceService } from "./admin/AdminPlayerGovernanceService.js";
 import { BanService } from "./admin/BanService.js";
 import { ChatModerationService } from "./admin/ChatModerationService.js";
 import { isAdminStore, type BanRecord } from "./admin/AdminStore.js";
@@ -57,11 +58,9 @@ import { DisplayIdRegistry } from "./identity/DisplayIdRegistry.js";
 import { LeaderboardService } from "./leaderboard/LeaderboardService.js";
 import { createLeagueHandler } from "./league/leagueRoutes.js";
 import { mountLeague, serverClock } from "./league/mountLeague.js";
-import { DeletionTellsTalks } from "./letters/DeletionTellsTalks.js";
 import { createLetterHandler } from "./letters/letterRoutes.js";
 import { LetterService } from "./letters/LetterService.js";
 import { meetings } from "./letters/meetings.js";
-import { talksOf } from "./letters/talksOf.js";
 import { CoreMessageRouter } from "./net/messageRouter.js";
 import { PostgresEventBus } from "./net/PostgresEventBus.js";
 import { WebSocketGateway } from "./net/WebSocketGateway.js";
@@ -379,10 +378,10 @@ const adminAnalytics =
     : undefined;
 const adminGovernance =
   isAdminStore(storage) && isAuthStore(storage) && isPlayerStatsStore(storage) && wallet && adminAudit
-    ? new DeletionTellsTalks(() => (switches.isOn("letters") ? letters : undefined), storage, wallet, adminAudit, clock, (userId) => {
+    ? new AdminPlayerGovernanceService(storage, wallet, adminAudit, clock, (userId) => {
         endSessions(userId, "deleted");
         gatewayHolder.hub?.circleChanged(userId);
-      }, () => gatewayHolder.hub, () => teams)
+      }, () => gatewayHolder.hub, () => teams, () => (switches.isOn("letters") ? letters : undefined))
     : undefined;
 // Fāze: padziļinātā spēlētāja statistika. Abas glabātuves implementē PlayerStatsStore.
 const playerStats = isPlayerStatsStore(storage)
@@ -706,7 +705,7 @@ const teams: TeamsModule | undefined =
 // Letters between two players.
 const letters: LetterService | undefined =
   hub && chatModeration && isProfileStore(storage)
-    ? new LetterService({ store: letterStore, talksOf: talksOf(storage), accounts: storage, words: chatModeration, hub, clock, log: (line) => console.error(line) })
+    ? new LetterService({ store: letterStore, accounts: storage, words: chatModeration, hub, clock, log: (line) => console.error(line) })
     : undefined;
 switches.onChange((off) => {
   // What was owed while the bonus was off is laid ready now; still off, it does nothing.

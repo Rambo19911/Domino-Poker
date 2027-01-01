@@ -1,4 +1,4 @@
-import { LETTERS_CONFIG, type LetterRefusal, type Letters, type LettersFrom, type MayWrite, type PublicKey, type Reported, type social, type Talk } from "@domino-poker/shared";
+import { LETTERS_CONFIG, type LetterRefusal, type Letters, type LettersFrom, type MayWrite, type MetToday, type PublicKey, type Reported, type social, type Talk } from "@domino-poker/shared";
 
 import type { ChatModerationService } from "../admin/ChatModerationService.js";
 import { failureKind } from "../cup/failureKind.js";
@@ -10,9 +10,7 @@ import { FirstLetters } from "./FirstLetters.js";
 import { mayWrite } from "./mayWrite.js";
 
 export interface LetterServiceOptions {
-  readonly store: Pick<LetterStore, "between" | "write" | "list" | "talkOf" | "read" | "readUpTo" | "answer" | "report" | "lettersFrom" | "setLettersFrom" | "metToday">;
-  /** Everybody the account has a talk with (`talksOf`). */
-  readonly talksOf: (userId: string) => Promise<readonly string[]>;
+  readonly store: Pick<LetterStore, "between" | "write" | "list" | "talkOf" | "talksOf" | "read" | "readUpTo" | "answer" | "report" | "lettersFrom" | "setLettersFrom" | "metToday">;
   readonly accounts: Pick<ProfileStore, "getProfileByKey">;
   /** The words the chats mask. */
   readonly words: Pick<ChatModerationService, "filter">;
@@ -58,8 +56,7 @@ export class LetterService {
     return { threads: rows.filter((row) => !asks(row)), requests: rows.filter(asks), from };
   }
 
-  /** Whom the player has sat at a table with lately, the last one first: whoever they have blocked is not among them. */
-  async metToday(me: string): Promise<{ readonly met: readonly social.Person[] }> {
+  async metToday(me: string): Promise<MetToday> {
     const people = await this.options.store.metToday(me, this.options.clock());
     return { met: people.map(({ publicKey: u, name, avatar }) => ({ u, name, avatar })) };
   }
@@ -138,8 +135,8 @@ export class LetterService {
    * who had one; what it gives tells them, once it is gone.
    */
   async farewell(userId: string): Promise<() => void> {
-    const { hub, store, talksOf, clock } = this.options;
-    const readers = (await talksOf(userId)).filter((reader) => hub.isOnline(reader));
+    const { hub, store, clock } = this.options;
+    const readers = (await store.talksOf(userId)).filter((reader) => hub.isOnline(reader));
     const talks = await Promise.all(readers.map(async (reader) => ({ reader, thread: await store.talkOf(reader, userId, clock()) })));
     return () => {
       for (const { reader, thread } of talks) if (thread !== undefined && thread.state !== "gone") this.tell(reader, thread);

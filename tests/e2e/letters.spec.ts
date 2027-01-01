@@ -58,6 +58,41 @@ async function twoFriends(...languages: readonly Locale[]): Promise<readonly [Ac
   return [anna, ben];
 }
 
+/** Two accounts at one table of a real game: then a first letter may go from one to the other. */
+function sitTogether(host: Account, guest: Account): Promise<void> {
+  const sockets: WebSocket[] = [];
+  const sit = ({ token }: Account, hear: (event: { readonly type: string; readonly room?: { readonly id: string; readonly seatsFilled: number; readonly seatsTotal: number } }, say: (message: object) => void) => void, failed: (why: Error) => void): void => {
+    const socket = new WebSocket(`ws://127.0.0.1:${serverPort}/ws`);
+    sockets.push(socket);
+    const say = (message: object): void => socket.send(JSON.stringify(message));
+    socket.onopen = () => say({ type: "HELLO", protocolVersion: "1", clientBuild: "e2e", clientId: randomUUID(), authToken: token });
+    socket.onerror = () => failed(new Error("The game server cannot be reached."));
+    socket.onmessage = ({ data }) => hear(JSON.parse(String(data)) as Parameters<typeof hear>[0], say);
+  };
+  return new Promise<void>((resolve, reject) => {
+    let isFull = false;
+    sit(host, ({ type, room }, say) => {
+      if (type === "WELCOME") say({ type: "CREATE_ROOM", numberOfRounds: 1 });
+      if (type === "ROOM_CREATED") sit(guest, (event, tell) => void (event.type === "WELCOME" && tell({ type: "JOIN_ROOM", roomId: room!.id })), reject);
+      if (room?.seatsFilled === 2) say({ type: "FILL_SEATS_WITH_BOTS" });
+      if (!isFull && room?.seatsFilled === room?.seatsTotal && room !== undefined) {
+        isFull = true;
+        say({ type: "START_GAME" });
+      }
+      if (type === "STATE_SNAPSHOT") resolve();
+      if (type === "ERROR") reject(new Error(type));
+    }, reject);
+  })
+    .then(() => expect.poll(async () => (await asked<{ met: readonly social.Person[] }>(host.token, "/letters/met")).met.map(({ u }) => u)).toEqual([guest.key]))
+    .finally(() => sockets.forEach((socket) => socket.close()));
+}
+
+async function twoStrangers(): Promise<readonly [Account, Account]> {
+  const [anna, ben] = await Promise.all([account("anna"), account("ben")]);
+  await sitTogether(anna, ben);
+  return [anna, ben];
+}
+
 const write = ({ token }: Account, to: Account, text: string) => asked(token, "/letters/send", { to: to.key, pressId: randomUUID(), text });
 
 interface Visitor {
@@ -84,6 +119,8 @@ const talks = (page: Page) => friends(page).locator(".ltThread");
 const talk = (page: Page) => friends(page).locator(".ltTalk[aria-label]");
 const letters = (page: Page) => talk(page).locator("[data-seq]");
 const field = (page: Page) => talk(page).locator("input");
+const foot = (page: Page) => talk(page).locator(".ltFoot");
+const requests = (page: Page) => friends(page).getByRole("region", { name: "Requests" });
 
 async function openFriends(page: Page): Promise<void> {
   await pressUntil(friendsOf(page), friends(page), 60_000);
@@ -166,16 +203,104 @@ test("the talk with somebody who is blocked goes from the list and from the scre
   await expect(friends(page).locator(".ltTalk")).toContainText("No letters yet");
 });
 
+test("a stranger of today's table writes one letter, and can write the next one only after the yes", async ({ browser }) => {
+  const [anna, ben] = await twoStrangers();
+  const annas = await visit(browser, { token: anna.token });
+  const bens = await visit(browser, { token: ben.token, size: PHONE });
+  await Promise.all([openLetters(annas), openFriends(bens)]);
+  await friends(annas).getByRole("region", { name: "At your table today" }).getByRole("button", { name: `Write to ${ben.name}` }).click();
+  await field(annas).fill("Good game! Once more?");
+  await field(annas).press("Enter");
+  await expect(foot(annas)).toHaveText(`${ben.name} has not accepted yet`);
+  await expect(field(annas)).toHaveCount(0);
+
+  await expect(friends(bens).getByRole("tablist")).toHaveAccessibleName(/Letters, 1 new/u);
+  await tab(bens, "en").click();
+  await requests(bens).locator(".ltThread").click();
+  await expect(letters(bens)).toContainText("Good game! Once more?");
+  await expect(foot(bens)).toHaveText(`${anna.name} wants to write to you`);
+  await expect(field(bens), "nothing can be written before the yes").toHaveCount(0);
+  await expect(foot(annas), "its author does not hear that it was read").toHaveText(`${ben.name} has not accepted yet`);
+
+  await talk(bens).getByRole("button", { name: /^Accept/u }).click();
+  await field(bens).fill("With pleasure");
+  await field(bens).press("Enter");
+  await expect(letters(annas)).toHaveCount(2);
+  await field(annas).fill("At eight?");
+  await field(annas).press("Enter");
+  await expect(letters(bens)).toHaveCount(3);
+});
+
+test("a yes on one page and a no on another at the same moment: both show the same, and so does the other player's", async ({ browser }) => {
+  const [anna, ben] = await twoStrangers();
+  await write(anna, ben, "Hello");
+  const annas = await visit(browser, { token: anna.token });
+  const both = await Promise.all([visit(browser, { token: ben.token }), visit(browser, { token: ben.token })]);
+  await Promise.all([annas, ...both].map((page) => openLetters(page)));
+  for (const page of both) {
+    await expect(talk(page), "a request is not opened by itself").toHaveCount(0);
+    await requests(page).locator(".ltThread").click();
+    await expect(foot(page)).toBeVisible();
+  }
+  // Found before either is pressed: the page that hears of the other's answer first takes its own signs away.
+  const signs = await Promise.all([/^Accept/u, /^Decline/u].map((name, nth) => talk(both[nth]!).getByRole("button", { name }).elementHandle()));
+  await Promise.all(signs.map((sign) => sign!.evaluate((button) => (button as HTMLElement).click())));
+  for (const page of both) await expect(requests(page)).toHaveCount(0);
+  const isOpen = (await asked<Letters>(ben.token, "/letters")).threads.length === 1;
+  for (const page of both) {
+    await expect(talks(page)).toHaveCount(isOpen ? 1 : 0);
+    await expect(field(page)).toHaveCount(isOpen ? 1 : 0);
+  }
+  await expect(field(annas)).toHaveCount(isOpen ? 1 : 0);
+  await expect(foot(annas)).toHaveCount(isOpen ? 0 : 1);
+});
+
+test("who is declined, reported and blocked reads nothing of it, and who chose that nobody may write gets no letters", async ({ browser }) => {
+  const [anna, ben] = await twoStrangers();
+  await write(anna, ben, "Hello");
+  const annas = await visit(browser, { token: anna.token });
+  const bens = await visit(browser, { token: ben.token });
+  await Promise.all([openLetters(annas), openLetters(bens)]);
+  await requests(bens).locator(".ltThread").click();
+  const choose = async (word: string): Promise<void> => {
+    await talk(bens).getByRole("button", { name: `${anna.name}: more` }).click();
+    await bens.getByRole("menuitem", { name: word, exact: true }).click();
+  };
+  await choose("Report");
+  const report = bens.getByRole("dialog", { name: `Report ${anna.name}?` });
+  await expect(report.getByRole("textbox")).toBeFocused();
+  await bens.keyboard.type("Rude words");
+  await bens.keyboard.press("Enter");
+  await bens.getByRole("dialog", { name: "Report sent." }).getByRole("button", { name: "Close" }).click();
+  await choose("Block");
+  await bens.getByRole("dialog", { name: `Block ${anna.name}?` }).getByRole("button", { name: "Block" }).click();
+  await expect(talk(bens)).toHaveCount(0);
+  await expect(requests(bens)).toHaveCount(0);
+  await expect(foot(annas)).toHaveText(`${ben.name} has not accepted yet`);
+  await annas.reload();
+  await openLetters(annas);
+  await expect(foot(annas)).toHaveText(`${ben.name} has not accepted yet`);
+
+  const choice = friends(bens).getByRole("radiogroup", { name: "Who may write to me" });
+  await expect(choice.getByRole("radio", { name: "Everybody" })).toBeChecked();
+  await choice.getByText("Nobody").click();
+  await expect.poll(async () => (await asked<Letters>(ben.token, "/letters")).from).toBe("none");
+  await bens.reload();
+  await openLetters(bens);
+  await expect(choice.getByRole("radio", { name: "Nobody" })).toBeChecked();
+});
+
 test.describe("with letters the test has written", () => {
   const WIDE = "Wwwwwwwwwwwwwwwwwwww";
   const WHO = [WIDE, "Another_Long_Name_20", "Ben"];
+  const ASKS = "Mmmmmmmmmmmmmmmmmmmm";
   const person = (name: string): social.Person => ({ u: keyOf(name), name, avatar: "avatar-02" });
   const LISTS: FriendLists = { friends: WHO.map(person), asked: [], asking: [], blocked: [], code: "K7QM2X" };
   const HOUR = 3_600_000;
   const letter = (seq: number): social.Letter => ({ seq, at: Date.now() - (200 - seq) * HOUR, mine: seq % 3 === 0, text: seq % 4 === 0 ? "A longer letter, with more words in it than there is room for in one line of a narrow telephone." : `Letter ${seq}` });
-  const threadOf = (name: string, last: number, unread = 0): social.ThreadRow => {
+  const threadOf = (name: string, last: number, unread = 0, state: social.ThreadRow["state"] = "open"): social.ThreadRow => {
     const { seq: _seq, ...words } = letter(last);
-    return { id: `talk-${name}`, with: person(name), state: "open", last: words, unread, readSeq: last };
+    return { id: `talk-${name}`, with: person(name), state, last: words, unread, readSeq: last };
   };
 
   /** The account's own. */
@@ -191,13 +316,14 @@ test.describe("with letters the test has written", () => {
       "/auth/me": { user: { id: "u-marta", publicKey: keyOf("Marta"), username: "Marta", avatar: "avatar-02" }, stats: { wins: 1, losses: 1, gamesPlayed: 2 }, rankBadge: null, balance: 5_000, get language() { return language; } },
       "/friends": LISTS,
       "/friends/invited": { invited: [], played: 0, own: null },
-      "/letters": { threads: [threadOf("Ben", 120), threadOf(WIDE, 119, 12), threadOf("Another_Long_Name_20", 60)], requests: [], from: "all" } satisfies Letters,
+      "/letters": { threads: [threadOf("Ben", 120), threadOf(WIDE, 119, 12), threadOf("Another_Long_Name_20", 60)], requests: [threadOf(ASKS, 1, 1, "asks")], from: "all" } satisfies Letters,
       "/letters/met": { met: [person("Mwwwwwwwwwwwwwwwwwww"), person("Dora")] }
     };
     await page.route(onServer(/./u), (route) => {
       if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
       const { pathname, searchParams } = new URL(route.request().url());
       if (pathname.startsWith("/letters/with/")) {
+        if (pathname.endsWith(keyOf(ASKS))) return route.fulfill({ headers: CORS, json: { thread: threadOf(ASKS, 1, 1, "asks"), letters: [letter(1)], may: "open" } satisfies Talk });
         const before = Number(searchParams.get("before") ?? 121);
         const first = Math.max(1, before - LETTERS_CONFIG.pageLetters);
         return route.fulfill({ headers: CORS, json: { thread: threadOf("Ben", 120), letters: Array.from({ length: before - first }, (_, nth) => letter(first + nth)), may: "open" } satisfies Talk });
@@ -228,14 +354,14 @@ test.describe("with letters the test has written", () => {
       const room = element.getBoundingClientRect();
       const name = (part: Element) => part.getAttribute("aria-label") ?? part.textContent!.slice(0, 30);
       const seen = (selector: string) => [...element.querySelectorAll<HTMLElement>(selector)].filter((part) => part.getClientRects().length > 0);
-      for (const part of seen("button, input, h3, time, .ltWhen > b, .talkWords")) {
+      for (const part of seen("button, input, h3, time, .ltWhen > b, .talkWords, .ltWho label, .ltFoot > p")) {
         const { left, right } = part.getBoundingClientRect();
         if (left < room.left - 0.5 || right > room.right + 0.5) wrong.push(`out of the window: ${name(part)}`);
       }
-      for (const part of seen(".uiTab, h3, .friendsCount")) if (part.scrollWidth > part.clientWidth + 1) wrong.push(`cut off: ${name(part)}`);
+      for (const part of seen(".uiTab, h3, .friendsCount, .ltWho label, .ltFoot > p")) if (part.scrollWidth > part.clientWidth + 1) wrong.push(`cut off: ${name(part)}`);
       for (const part of seen(".personWords > b")) if (part.getBoundingClientRect().width < Math.min(64, part.scrollWidth)) wrong.push(`no room for a name: ${name(part)}`);
-      for (const group of seen(".friendsHead, .personRow, .ltHead")) {
-        const parts = [...group.querySelectorAll<HTMLElement>(".uiTab, button:not(.openPlayer), .personWords, .ltWhen")].filter((part) => part.getClientRects().length > 0 && part !== group);
+      for (const group of seen(".friendsHead, .personRow, .ltHead, .ltFoot, .ltWho")) {
+        const parts = [...group.querySelectorAll<HTMLElement>(".uiTab, button:not(.openPlayer), .personWords, .ltWhen, .ltFoot > p, h3, label")].filter((part) => part.getClientRects().length > 0 && part !== group);
         parts.forEach((one, nth) => {
           for (const other of parts.slice(nth + 1)) {
             const [a, b] = [one.getBoundingClientRect(), other.getBoundingClientRect()];
@@ -261,6 +387,10 @@ test.describe("with letters the test has written", () => {
         await expect(friends(page).locator(".ltMet li")).toHaveCount(2);
         expect.soft(await wrongIn(friends(page)), `${locale}: letters`).toEqual([]);
         await talks(page).first().click();
+        await expect(foot(page)).toBeVisible();
+        expect.soft(await wrongIn(friends(page)), `${locale}: a request`).toEqual([]);
+        if (size === NARROW) await friends(page).locator(".ltBack").click();
+        await talks(page).nth(1).click();
         await expect(letters(page).last()).toBeInViewport();
         expect.soft(await wrongIn(friends(page)), `${locale}: a talk`).toEqual([]);
       }

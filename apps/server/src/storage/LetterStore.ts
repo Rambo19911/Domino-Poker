@@ -161,6 +161,12 @@ export class LetterStore {
     return side?.thread;
   }
 
+  /** Everybody the account has a talk with, also one that is off its own list: the other one may still have it on theirs. */
+  async talksOf(userId: string): Promise<readonly string[]> {
+    const sql = `SELECT CASE WHEN low_id = @1 THEN high_id ELSE low_id END AS id FROM letter_threads WHERE low_id = @1 OR high_id = @1`;
+    return (await this.db.runScript(rowsOf(idRow, { sql, values: [userId] }))).map(({ id }) => id);
+  }
+
   /** In the order of their numbers. */
   read(reader: TalkReader, page: Page, now: number): Promise<readonly social.Letter[] | undefined> {
     return this.db.runScript(read(reader, page, now));
@@ -171,7 +177,7 @@ export class LetterStore {
     return this.db.runScript(readUpTo(reader, seq, now));
   }
 
-  /** The reader's yes or no to a stranger's first letter. Only the first answer counts. */
+  /** The reader's yes or no to a stranger's first letter. Only the first answer counts, and no yes to somebody the reader has blocked. */
   answer(reader: TalkReader, accept: boolean, now: number): Promise<Answered | undefined> {
     return this.db.runScript(answer(reader, accept, now));
   }
@@ -329,12 +335,15 @@ function* readUpTo(reader: TalkReader, seq: number, now: number): Script<ReadLet
 function* answer(reader: TalkReader, accept: boolean, now: number): Script<Answered | undefined> {
   const answered = yield* rowsOf(idRow, {
     sql: `UPDATE letter_threads SET state = @3
-           WHERE id = @1 AND state = 'request' AND started_by <> @2 AND (low_id = @2 OR high_id = @2) RETURNING id`,
+           WHERE id = @1 AND state = 'request' AND started_by <> @2 AND (low_id = @2 OR high_id = @2)${accept ? ` AND ${NOT_BLOCKED_SQL}` : ""} RETURNING id`,
     values: [reader.threadId, reader.userId, accept ? "open" : "declined"]
   });
   const sides = yield* bothSides(reader, now);
   return sides && { isNew: answered.length > 0, ...sides };
 }
+
+/** Whoever has blocked the other one on another page a moment ago does not open the talk with a press on this one. */
+const NOT_BLOCKED_SQL = `NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = @2 AND b.blocked_id = letter_threads.started_by)`;
 
 function* setLettersFrom(userId: string, from: LettersFrom): Script<boolean> {
   if ((yield* holdAccounts([userId])).size === 0) return false;

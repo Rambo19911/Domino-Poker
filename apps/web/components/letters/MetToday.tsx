@@ -11,6 +11,7 @@ import type { FriendRowWays } from "../friends/FriendList";
 import { PersonRow } from "../friends/PersonRow";
 import { WriteSign } from "../friends/WriteSign";
 import { Sign } from "../friends/YesNo";
+import { ListPart } from "./ListPart";
 
 export interface MetTodayProps {
   readonly token: string;
@@ -28,16 +29,13 @@ export function MetToday({ token, lists, t, ways, onWrite }: MetTodayProps) {
   const people = met.filter((person) => !isAmong(lists.friends, person) && !isAmong(lists.blocked, person));
   if (people.length === 0) return null;
   return (
-    <section className="ltMet" aria-label={t("metToday")}>
-      <div className="friendsCount">
-        <h3>{t("metToday")}</h3>
-      </div>
+    <ListPart title={t("metToday")} className="ltMet">
       <ul>
         {people.map((person) => (
           <MetRow key={person.u} person={person} lists={lists} ways={ways} writeLabel={t("startWith", { name: person.name })} onWrite={() => onWrite(person)} />
         ))}
       </ul>
-    </section>
+    </ListPart>
   );
 }
 

@@ -37,6 +37,8 @@ export interface TalkFeedProps<Line extends TalkLine> extends Pick<TalkFieldProp
   /** The reader has come near the first line, and there may be older ones. Told again and again while they are there. */
   readonly onEarly?: () => void;
   readonly view: TalkView<Line>;
+  /** In the place of the field: what is to be answered first, or why nothing can be written. What was begun to write is kept. */
+  readonly foot?: ReactNode;
   /** Another one whenever something in a line is drawn in another way, though the line is the same: it may be higher then. */
   readonly shape?: string;
   readonly words: TalkWords;
@@ -53,7 +55,7 @@ export function TalkFeed<Line extends TalkLine>(props: TalkFeedProps<Line>) {
   return <Talk key={props.talk} {...props} />;
 }
 
-function Talk<Line extends TalkLine>({ talk, lines, failed, readSeq, onRead, onEarly, view, shape = "", send, maxLength, words, labels, locale }: TalkFeedProps<Line>) {
+function Talk<Line extends TalkLine>({ talk, lines, failed, readSeq, onRead, onEarly, view, foot, shape = "", send, maxLength, words, labels, locale }: TalkFeedProps<Line>) {
   const box = useRef<HTMLDivElement>(null);
   const open = useRef<OpenTalkWays>(null);
   useAboveKeyboard(box);
@@ -66,17 +68,19 @@ function Talk<Line extends TalkLine>({ talk, lines, failed, readSeq, onRead, onE
       ) : (
         <OpenTalk ways={open} lines={lines} readSeq={readSeq} onRead={onRead} onEarly={onEarly} view={view} shape={shape} words={words} labels={labels} locale={locale} />
       )}
-      <TalkField
-        talk={talk}
-        maxLength={maxLength}
-        label={words.label}
-        placeholder={words.placeholder}
-        labels={labels}
-        send={send}
-        last={lines === null ? null : (lines.at(-1)?.seq ?? 0)}
-        isThere={(sent) => lines !== null && isAmong(lines, view, sent)}
-        onSent={() => open.current?.toEnd()}
-      />
+      {foot ?? (
+        <TalkField
+          talk={talk}
+          maxLength={maxLength}
+          label={words.label}
+          placeholder={words.placeholder}
+          labels={labels}
+          send={send}
+          last={lines === null ? null : (lines.at(-1)?.seq ?? 0)}
+          isThere={(sent) => lines !== null && isAmong(lines, view, sent)}
+          onSent={() => open.current?.toEnd()}
+        />
+      )}
     </div>
   );
 }

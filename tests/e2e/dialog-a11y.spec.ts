@@ -220,11 +220,12 @@ test.describe("dialog accessibility", () => {
       const letters = window.getByRole("tab", { name: "Letters" });
       await expect(letters).toBeFocused();
       const [row, back, field] = [window.locator(".ltThread"), window.getByRole("button", { name: "All letters" }), window.getByRole("textbox", { name: "Letters: LunaDeals" })];
-      const signs = [window.getByRole("button", { name: "How friends work" }), window.getByRole("button", { name: "Close" })];
+      const signs = [window.getByRole("button", { name: "How friends work" }).first(), window.getByRole("button", { name: "Close" })];
       const met = ["Profile of Dora", "Write to Dora", "Add friend Dora"].map((name) => window.getByRole("button", { name }));
       await expect(row).toBeVisible();
       await expect(met[0]!).toBeVisible();
-      for (const next of [...signs, row, ...met]) {
+      const choice = [window.getByRole("button", { name: "How friends work" }).last(), window.getByRole("radio", { name: "Everybody" })];
+      for (const next of [...signs, row, ...met, ...choice]) {
         await page.keyboard.press("Tab");
         await expect(next).toBeFocused();
       }
