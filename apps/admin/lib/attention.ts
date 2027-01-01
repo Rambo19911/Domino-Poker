@@ -19,13 +19,15 @@ export interface AttentionSources {
   readonly suspicious: readonly SuspiciousPlayer[] | null;
   /** Whose name or tag no team is given today. */
   readonly teams: readonly TeamSign[] | null;
+  /** How many reports of letters are open. */
+  readonly reports: number | null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The alarms first. */
-export function attentionOf({ update, cup, switches, suspicious, teams }: AttentionSources): readonly Attention[] {
-  const all = [...(update === null ? [] : ofUpdate(update)), ...(cup === null ? [] : ofChallenge(cup)), ...(switches ?? []).filter(({ on }) => !on).map(ofSwitch), ...(suspicious ?? []).map(ofPlayer), ...(teams ?? []).map(ofTeam)];
+export function attentionOf({ update, cup, switches, suspicious, teams, reports }: AttentionSources): readonly Attention[] {
+  const all = [...(update === null ? [] : ofUpdate(update)), ...(cup === null ? [] : ofChallenge(cup)), ...(switches ?? []).filter(({ on }) => !on).map(ofSwitch), ...(suspicious ?? []).map(ofPlayer), ...(teams ?? []).map(ofTeam), ...ofReports(reports ?? 0)];
   return [...all.filter(({ alarm }) => alarm), ...all.filter(({ alarm }) => !alarm)];
 }
 
@@ -68,3 +70,5 @@ const ofTeam = (team: TeamSign): Attention => ({
   href: `${teamHref(team.id)}#name`,
   alarm: false
 });
+
+const ofReports = (open: number): readonly Attention[] => (open === 0 ? [] : [{ text: `Reports of letters: ${open} open`, href: "/reports", alarm: false }]);

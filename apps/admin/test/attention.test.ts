@@ -4,7 +4,7 @@ import { attentionOf, type AttentionSources } from "../lib/attention";
 import { cupOf, NOW as CUP_NOW, overviewOf, RUNNING } from "./cupFixtures";
 import { ARRIVED, FAILED, IDLE, NOW, STALLED } from "./updateFixtures";
 
-const NOTHING: AttentionSources = { update: null, cup: null, switches: [], suspicious: [], teams: [] };
+const NOTHING: AttentionSources = { update: null, cup: null, switches: [], suspicious: [], teams: [], reports: 0 };
 const said = (sources: Partial<AttentionSources>) => attentionOf({ ...NOTHING, ...sources }).map(({ text, href, alarm }) => [text, href, alarm]);
 
 describe("what needs a look", () => {
@@ -48,6 +48,11 @@ describe("what needs a look", () => {
 
   it("is a team with a word in its name that is blocked by now, with the way to give it another", () => {
     expect(said({ teams: [{ id: "owls", name: "Bad Owls", tag: "OWL" }] })).toEqual([["Team Bad Owls [OWL]: its name or tag may not be used any more", "/teams/owls#name", false]]);
+  });
+
+  it("is the reports of letters that are open, with the way to them", () => {
+    expect(said({ reports: 3 })).toEqual([["Reports of letters: 3 open", "/reports", false]]);
+    expect(said({ reports: null })).toEqual([]);
   });
 
   it("has the alarms before the rest", () => {

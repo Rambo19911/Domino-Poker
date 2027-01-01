@@ -12,6 +12,8 @@ import ModerationPage from "../app/(panel)/moderation/page";
 import OverviewPage from "../app/(panel)/overview/page";
 import PlayerPage from "../app/(panel)/players/[id]/page";
 import PlayersPage from "../app/(panel)/players/page";
+import ReportPage from "../app/(panel)/reports/[id]/page";
+import ReportsPage from "../app/(panel)/reports/page";
 import TeamPage from "../app/(panel)/teams/[id]/page";
 import TeamsPage from "../app/(panel)/teams/page";
 import VisitsPage from "../app/(panel)/visits/page";
@@ -42,6 +44,8 @@ const EMPTY: Readonly<Record<string, object>> = {
   "/admin/teams/x1": TEAM,
   "/admin/teams/x1/history": { rows: [], hasMore: false },
   "/admin/teams/to-mend": { teams: [] },
+  "/admin/letter-reports": { reports: [], hasMore: false, open: 0 },
+  "/admin/letter-reports/x1": { id: "x1", reporter: { id: null, name: "Ann" }, reported: { id: null, name: "Ben" }, reason: "x", at: AT, closedAt: null, letters: [] },
   "/admin/analytics/overview": NUMBERS,
   "/admin/analytics/activity": { days: [] },
   "/admin/analytics/segments": { newPlayers: [], inactivePlayers: [], suspiciousPlayers: [], countries: [], platforms: [], geoTruncated: false },
@@ -94,7 +98,7 @@ const press = async (name: string): Promise<void> => {
 };
 
 const NOTHING_THERE =
-  /No players found|not found|No bans recorded|No audit entries|No blocked words|No teams found|No login attempts|No coin|No visits|No ranked|No data|None\.|Nothing now|[Nn]obody|Loading/u;
+  /No players found|not found|No bans recorded|No audit entries|No blocked words|No teams found|No open reports|No letters|no such report|No login attempts|No coin|No visits|No ranked|No data|None\.|Nothing now|[Nn]obody|Loading/u;
 const AWAY = "The server does not answer.";
 const SIGNED_OUT = "You are signed out.";
 
@@ -110,6 +114,8 @@ const PAGES: readonly (readonly [name: string, Page: ComponentType, whenEmpty: s
   ["a player", PlayerPage, "No login attempts recorded."],
   ["Teams", TeamsPage, "No teams found."],
   ["a team", TeamPage, "Nobody is in it."],
+  ["Reports", ReportsPage, "No open reports."],
+  ["a report", ReportPage, "No letters were left to copy."],
   ["Visits", VisitsPage, "No visits."]
 ];
 
@@ -153,10 +159,13 @@ describe("the first page", () => {
     await act(async () => void (await vi.advanceTimersByTimeAsync(REFRESH_MS + 10)));
   };
 
-  it("does not say that nothing needs a look while it does not know what is switched off", async () => {
-    fateOf = (path) => (path === "/admin/switches" ? 502 : undefined);
+  it.each([
+    ["switches", "/admin/switches"],
+    ["reports of letters", "/admin/letter-reports"]
+  ])("does not say that nothing needs a look while it does not know the %s", async (name, address) => {
+    fateOf = (path) => (path === address ? 502 : undefined);
     await open(OverviewPage);
-    expect(text()).toContain("The server does not answer. Without an answer: switches.");
+    expect(text()).toContain(`The server does not answer. Without an answer: ${name}.`);
     expect(text()).not.toContain("Nothing now.");
     expect(text()).toContain("2,500Coins in team banks");
   });
@@ -170,6 +179,12 @@ describe("the first page", () => {
     fateOf = () => undefined;
     await act(async () => void (await vi.advanceTimersByTimeAsync(REFRESH_MS + 10)));
     expect(text()).not.toContain(AWAY);
+  });
+
+  it("shows the reports that are open", async () => {
+    says["/admin/letter-reports"] = { reports: [], hasMore: true, open: 2 };
+    await open(OverviewPage);
+    expect(screen.getByRole("link", { name: "Reports of letters: 2 open" }).getAttribute("href")).toBe("/reports");
   });
 
   it("takes a part that is off for no trouble", async () => {

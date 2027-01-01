@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 
 import { isOnItsWay } from "@/lib/answer";
-import { apiAnalyticsOverview, apiAnalyticsSegments, apiAnalyticsVisits, apiCup, apiSwitches, apiTeamsToMend, apiUpdate, type Answer, type VisitSummary } from "@/lib/api";
+import { apiAnalyticsOverview, apiAnalyticsSegments, apiAnalyticsVisits, apiCup, apiOpenReports, apiSwitches, apiTeamsToMend, apiUpdate, type Answer, type VisitSummary } from "@/lib/api";
 import { attentionOf, type Attention } from "@/lib/attention";
 import type { AdminCupOverview } from "@/lib/cup";
 import { pollWhileVisible } from "@/lib/poll";
@@ -33,12 +33,13 @@ export default function OverviewPage() {
   const [switches, askSwitches] = useKnown("", apiSwitches);
   const [segments, askSegments] = useKnown("", apiAnalyticsSegments);
   const [teams, askTeams] = useKnown("", apiTeamsToMend);
+  const [reports, askReports] = useKnown("", apiOpenReports);
   useEffect(() => {
-    const asks = [askVisits, askAccounts, askUpdate, askCup, askSwitches, askSegments, askTeams];
+    const asks = [askVisits, askAccounts, askUpdate, askCup, askSwitches, askSegments, askTeams, askReports];
     return pollWhileVisible(async () => void (await Promise.all(asks.map((ask) => ask()))), REFRESH_MS);
   }, []);
 
-  const needing = { updates: update, challenge: cup, switches, "failed logins": segments, "names of teams": teams };
+  const needing = { updates: update, challenge: cup, switches, "failed logins": segments, "names of teams": teams, "reports of letters": reports };
   const parts = { visits, accounts, ...needing };
   const isReady = !Object.values(parts).some(isOnItsWay);
   const attention = attentionOf({
@@ -46,7 +47,8 @@ export default function OverviewPage() {
     cup: cup.view ?? null,
     switches: switches.view?.switches ?? null,
     suspicious: segments.view?.suspiciousPlayers ?? null,
-    teams: teams.view?.teams ?? null
+    teams: teams.view?.teams ?? null,
+    reports: reports.view?.open ?? null
   });
 
   return (

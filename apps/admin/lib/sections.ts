@@ -25,6 +25,7 @@ export const SECTION_GROUPS: readonly SectionGroup[] = [
     sections: [
       { href: "/players", label: "Players" },
       { href: "/teams", label: "Teams" },
+      { href: "/reports", label: "Reports" },
       { href: "/bans", label: "Bans" },
       { href: "/moderation", label: "Chat" }
     ]

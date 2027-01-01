@@ -16,6 +16,7 @@ describe("the menu's sections", () => {
     for (const section of all) expect(sectionOf(section.href)).toBe(section);
     expect(sectionOf("/players/6a1c0f5e")?.label).toBe("Players");
     expect(sectionOf("/teams/owls")?.label).toBe("Teams");
+    expect(sectionOf("/reports/r1")?.label).toBe("Reports");
     expect(sectionOf("/playersx")).toBeNull();
     expect(sectionOf("/")).toBeNull();
   });

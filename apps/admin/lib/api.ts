@@ -581,3 +581,38 @@ export const apiPlayerTeam = (playerId: string): Promise<Answer<{ readonly team:
 /** `isNew` false: the team was so already. */
 export const apiChangeTeam = (id: string, change: TeamChange): Promise<Answer<{ readonly isNew: boolean }>> => ask(teamPath(id), "PATCH", change);
 export const adminCrestUrl = (code: string): string => `${API_BASE}/admin/teams/crest/${encodeURIComponent(code)}`;
+
+// --- Reports of letters ---
+
+/** One of the two of a report. `id`: `null` once the account is gone. */
+export interface ReportPerson {
+  readonly id: string | null;
+  readonly name: string;
+}
+
+export interface ReportRow {
+  readonly id: string;
+  readonly reporter: ReportPerson;
+  readonly reported: ReportPerson;
+  /** In the reporter's own words. */
+  readonly reason: string;
+  readonly at: number;
+  /** `null`: it is open. */
+  readonly closedAt: number | null;
+}
+
+/** The last letters of the talk, in the order they were written. */
+export interface Report extends ReportRow {
+  readonly letters: readonly { readonly by: "reporter" | "reported"; readonly at: number; readonly text: string }[];
+}
+
+export type ReportState = "open" | "closed";
+
+export const apiReports = (state: ReportState, limit: number, offset: number): Promise<Answer<{ readonly reports: readonly ReportRow[]; readonly hasMore: boolean }>> =>
+  askOnce(`/admin/letter-reports?${pageOf(limit, offset)}&state=${state}`);
+/** How many are open. */
+export const apiOpenReports = (): Promise<Answer<{ readonly open: number }>> => ask(`/admin/letter-reports?${pageOf(1, 0)}`, "GET");
+/** Each time the server writes into the audit log that the letters were read: only for a report the admin has opened. */
+export const apiReport = (id: string): Promise<Answer<Report>> => askOnce(`/admin/letter-reports/${encodeURIComponent(id)}`);
+/** `isNew` false: it was closed before. */
+export const apiCloseReport = (id: string, reason: string): Promise<Answer<{ readonly isNew: boolean }>> => press(`/admin/letter-reports/${encodeURIComponent(id)}/close`, "POST", { reason });
