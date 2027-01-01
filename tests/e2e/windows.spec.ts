@@ -715,6 +715,41 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await look("friends-letters-nobody", friends);
   },
 
+  "a letter from a player's card": async (page, look) => {
+    await signIn(page);
+    await mockSocial(page, { online: FRIENDS_HERE });
+    const words = letterTexts(look.language as Locale);
+    const cardOf = (username: string) => ({ [`/profile/${keyOf(username)}`]: { username, avatar: "avatar-02", loadout: {}, trophies: [], stats: { wins: 17, winRate: 0.41, games: 41, classicWins: 3 } } });
+    const { request, requested, talk } = LETTERS;
+    const asks = { ...request.with, name: "Another_Long_Name_20", u: keyOf("Another_Long_Name_20") };
+    const answers: Record<string, unknown> = {
+      ...accountAnswers(look.language), ...cardOf("Aleks77"), ...cardOf("Benita"), ...cardOf(asks.name), "/switches": { off: [] }, "/friends": FRIENDS, "/friends/invited": NOBODY_CAME, "/letters": LETTERS.list, "/letters/met": LETTERS.met,
+      [`/letters/with/${keyOf("Aleks77")}`]: talk, [`/letters/with/${keyOf("Benita")}`]: { ...talk, thread: { ...talk.thread, state: "waits" }, may: "waits" }, [`/letters/with/${asks.u}`]: { ...requested, thread: { ...request, with: asks } }
+    };
+    await serve(page, answers);
+    await page.goto("/");
+    const friends = await open(friendsOf(page), page.locator(".friendsDialog"));
+    const card = page.locator(".playerCardDialog");
+    const cardFrom = async (name: string) => {
+      await friends.locator(".personRow", { hasText: name }).locator(".openPlayer").click();
+      await expect(card.locator(".cardActions button").first()).toBeVisible();
+    };
+    const message = card.getByRole("button", { name: words("message"), exact: true });
+    await cardFrom("Aleks77");
+    await message.click();
+    await card.locator(".cardLetter input").fill("Good evening");
+    await look("card-letter", card, EVERY_THEME);
+    await escape(page, card);
+    await cardFrom("Benita");
+    await message.click();
+    await expect(card.locator(".ltFoot")).toContainText("Benita");
+    await look("card-letter-waits", card);
+    await escape(page, card);
+    await cardFrom(asks.name);
+    await expect(card.locator(".ltAnswer")).toBeVisible();
+    await look("card-letter-request", card);
+  },
+
   "a stranger's letter, and a report": async (page, look) => {
     await signIn(page);
     await mockSocial(page, { online: FRIENDS_HERE, unread: { letters: 12, requests: 1, team: 0, teamRequests: 0, friends: 0 } });

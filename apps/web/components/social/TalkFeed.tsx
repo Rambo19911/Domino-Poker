@@ -3,7 +3,7 @@
 import { Fragment, memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, type FocusEvent, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 
 import type { AppStrings, Locale } from "../../lib/i18n";
-import type { Sent } from "../../lib/social/drafts";
+import { cameAmong } from "../../lib/social/drafts";
 import { dayStart, talkTime, useToday } from "../../lib/social/talkTime";
 import { useAboveKeyboard } from "../../lib/social/useAboveKeyboard";
 import { useTalkPlace, type Numbers } from "../../lib/social/useTalkPlace";
@@ -77,17 +77,13 @@ function Talk<Line extends TalkLine>({ talk, lines, failed, readSeq, onRead, onE
           labels={labels}
           send={send}
           last={lines === null ? null : (lines.at(-1)?.seq ?? 0)}
-          isThere={(sent) => lines !== null && isAmong(lines, view, sent)}
+          isThere={(sent) => cameAmong(lines ?? [], (line) => (view.isOwn(line) ? view.said(line)?.text : null), sent)}
           onSent={() => open.current?.toEnd()}
         />
       )}
     </div>
   );
 }
-
-/** The reader's own words stand in the talk after all that was there as they went. */
-const isAmong = <Line extends TalkLine>(lines: readonly Line[], view: TalkView<Line>, { text, after }: Sent): boolean =>
-  after !== null && lines.some((line) => line.seq > after && view.isOwn(line) && view.said(line)?.text === text);
 
 interface OpenTalkWays {
   readonly toEnd: () => void;

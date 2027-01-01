@@ -13,7 +13,7 @@ export interface RequestFootProps {
   readonly talk: TalkOfTwo;
   readonly person: social.Person;
   readonly t: LetterTexts;
-  readonly ways: FriendRowWays;
+  readonly ways: Pick<FriendRowWays, "playClick">;
 }
 
 /** In the place of the field: a stranger has written, and nothing can be written before the yes. */

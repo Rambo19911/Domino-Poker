@@ -2,12 +2,25 @@
    over its edge, the trophies and the numbers under it. Its top alone is the store's preview
    of a banner. Before avatar-badge.css, which makes the avatar fit its frame. */
 .modalBackdrop:has(.playerCardDialog) {
-  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  padding: 12px 0;
+}
+
+/* While the line for a letter is closed its room is kept under the card, if there is any: the card grows into it when the line
+   opens, and nothing above the line moves. In a season's look it comes to what keeps the window in the middle (dialogs.css). */
+:is(:root, :root[data-theme]) .modalBackdrop:has(> .modalScale > .playerCardDialog > .cardLetter:empty)::after {
+  flex: 0 99999 auto;
+  height: calc(max(0px, var(--room-above, 0px) - var(--room-below, 0px)) + 44px + var(--letter-foot, 18px));
+  content: "";
 }
 
 .playerCardDialog {
   position: relative;
   display: flex;
+  flex-direction: column;
   width: min(480px, 100vw - 24px);
   max-height: calc(100dvh - var(--app-top) - 24px);
   overflow: hidden;
@@ -22,8 +35,7 @@
 
 /* In a low window the card scrolls under its own way out. */
 .playerCard {
-  flex: 1;
-  min-width: 0;
+  flex: 0 1 auto;
   overflow-y: auto;
   outline: none;
   overscroll-behavior: contain;
@@ -652,6 +664,48 @@ button.cardTrophy:focus-visible {
   flex: none;
 }
 
+/* Where the button for a letter will stand, until it is known whether there is one. */
+.cardMessageRoom {
+  flex: 1;
+}
+
+/* --- A letter to them, or why there can be none: the last line, which does not scroll with the card. --- */
+.cardLetter:not(:empty) {
+  --talk-small: 14px;
+  --talk-small-row: 20px;
+
+  flex: none;
+  padding: 10px 18px var(--letter-foot, 18px);
+}
+
+/* The heap of leaves in the corner comes up to there. */
+[data-theme="autumn"] .modalBackdrop {
+  --letter-foot: 27px;
+}
+
+/* A part of the room between the two goes with the line: over a phone's keyboard the card is cut off right above it. */
+.playerCard:has(+ .cardLetter:not(:empty)) > .cardActions {
+  margin-bottom: 8px;
+}
+
+.cardLetter .talkFoot {
+  padding: 0;
+  border: 0;
+}
+
+.cardLetter .mpChatInput {
+  text-overflow: ellipsis;
+}
+
+.cardLetter .ltFoot {
+  min-height: 44px;
+}
+
+.cardLetter .ltAnswer > .yesNo.uiIconButton {
+  width: 44px;
+  height: 44px;
+}
+
 .cardActions + .cardProblem {
   margin-top: -8px;
 }
@@ -777,6 +831,23 @@ button.cardTrophy:focus-visible {
   /* For a finger. */
   .cardActions {
     gap: 8px;
+  }
+
+  /* Two words of some languages are as wide as the card: each has the room it needs, and a second line before it is cut off. */
+  .cardActions > .uiButton {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 8px;
+    white-space: normal;
+  }
+
+  .cardMessageRoom {
+    flex: 1 1 84px;
+  }
+
+  /* A phone's own keyboard has them, and the words have the room. */
+  .cardLetter .mpEmojiPicker {
+    display: none;
   }
 
   .cardActions > .yesNo.uiIconButton,
@@ -912,6 +983,10 @@ button.cardTrophy:focus-visible {
     margin-bottom: 12px;
   }
 
+  .playerCard:has(+ .cardLetter:not(:empty)) > .cardActions {
+    margin-bottom: 2px;
+  }
+
   /* The whole list to choose from is seen at once. */
   .playerCard:has(.cardTrophyChoice) .cardHead {
     --card-banner: 60px;
@@ -998,6 +1073,11 @@ button.cardTrophy:focus-visible {
 /* The narrow phones: the longest title with a look of its own is as wide as the room beside a tree without its sign, and on
    the narrowest it ends in "…", as every long title does. */
 @media (max-width: 379px) {
+  /* Beside a question and its two answers there is no room for it: whoever has answered has the button. */
+  .cardActions:has(> .yesNo ~ .yesNo) > .writeSign {
+    display: none;
+  }
+
   .cardWords:has(+ .cardTree) .titleLook::before {
     display: none;
   }

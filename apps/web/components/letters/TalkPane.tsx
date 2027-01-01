@@ -5,10 +5,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 
 import { whereWords } from "../../lib/friends/places";
 import { useViewer } from "../../lib/friends/viewer";
-import { sendWords } from "../../lib/effects/sendLetter";
 import { footOf, type Foot } from "../../lib/letters/footOf";
+import { lettersWith } from "../../lib/letters/lettersWith";
 import type { ReportedTalk } from "../../lib/letters/openedTalk";
 import { notSentText } from "../../lib/letters/refusals";
+import { sendFrom } from "../../lib/letters/sendFrom";
 import { TalkOfTwo } from "../../lib/letters/TalkOfTwo";
 import type { LetterTexts } from "../../lib/letters/texts";
 import { useTalkOnScreen } from "../../lib/notices/talkOnScreen";
@@ -54,14 +55,6 @@ export function TalkPane({ token, person, thread, toWrite, t, ways, onBack, onGo
     () => ({ label: `${t("tab")}: ${person.name}`, placeholder: t("write"), empty: t("empty"), isNew: t("newLetters"), below: (count: number) => t("newBelow", { count }), gone: t("noAccount") }),
     [t, person.name]
   );
-  const send = async (text: string, id: string): Promise<string | null> => {
-    const { letters, threadId } = talk.get();
-    const isFirst = letters !== null && threadId === null;
-    const why = await talk.say(text, id);
-    if (why !== null) return notSentText(why, person.name, t);
-    if (isFirst && pane.current !== null) void sendWords(text, pane.current);
-    return null;
-  };
   const askAgain = (): void => {
     playClick();
     void talk.ask();
@@ -70,7 +63,7 @@ export function TalkPane({ token, person, thread, toWrite, t, ways, onBack, onGo
     <section ref={pane} className="ltTalk" aria-label={person.name}>
       <TalkHead person={person} threadId={now.threadId} t={t} ways={ways} onBack={onBack} onReport={onReport} />
       <TalkFeed
-        talk={`letters ${me} ${person.u}`}
+        talk={lettersWith(me, person.u)}
         lines={now.letters}
         failed={now.hasFailed ? <NotLoaded said={t("loadFailed")} again={labels.leaderboardRetry} onAgain={askAgain} /> : null}
         readSeq={now.readSeq}
@@ -78,7 +71,7 @@ export function TalkPane({ token, person, thread, toWrite, t, ways, onBack, onGo
         onEarly={() => void talk.turnBack()}
         view={useView(talk, person, ways)}
         foot={footFor(foot, talk, person, t, ways)}
-        send={send}
+        send={(text, id) => sendFrom(pane.current, talk, person, t, text, id)}
         maxLength={LETTERS_CONFIG.letterLength}
         words={words}
         labels={labels}
@@ -89,7 +82,7 @@ export function TalkPane({ token, person, thread, toWrite, t, ways, onBack, onGo
 }
 
 /** Null: the field to write in. */
-function footFor(foot: Foot, talk: TalkOfTwo, person: social.Person, t: LetterTexts, ways: FriendRowWays): ReactNode {
+export function footFor(foot: Foot, talk: TalkOfTwo, person: social.Person, t: LetterTexts, ways: Pick<FriendRowWays, "playClick">): ReactNode {
   if (foot === "field") return null;
   if (foot === "answer") return <RequestFoot talk={talk} person={person} t={t} ways={ways} />;
   return <p className="ltFoot">{notSentText(foot, person.name, t)}</p>;

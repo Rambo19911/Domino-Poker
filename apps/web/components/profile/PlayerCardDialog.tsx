@@ -68,6 +68,8 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
   const [place, setPlace] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const between = useCardActions({ labels: t, locale, person: personOf(playerKey, known, card.state), nameId: NAME_ID, ownToken, isAtTable: actions !== undefined, playClick: () => playClick?.(), onLeave: onClose });
+  /** Not when there is nobody (any more), or the list to choose from has the room. */
+  const hasFoot = card.state.status !== "missing" && !picking;
   const goBack = (): void => {
     playClick?.();
     setPicking(false);
@@ -124,9 +126,9 @@ export function PlayerCardDialog({ labels: t, locale, playerKey, known, ownToken
         <div className="playerCard" ref={box} tabIndex={-1} aria-busy={card.state.status === "loading"}>
           {content()}
           {actions}
-          {/* There is nobody (any more), or the list to choose from has the room. */}
-          {card.state.status === "missing" || picking ? null : between.part}
+          {hasFoot ? between.part : null}
         </div>
+        {hasFoot ? between.line : null}
       </Dialog>
       {between.window}
     </>

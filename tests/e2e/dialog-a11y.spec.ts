@@ -252,6 +252,60 @@ test.describe("dialog accessibility", () => {
     });
   }
 
+  test("a letter is written on a player's card with the keyboard alone, and Escape leads back to their row", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    const luna = { u: keyOf("LunaDeals"), name: "LunaDeals", avatar: "avatar-03" };
+    const letter = { seq: 1, at: Date.now(), mine: true, text: "Hello" };
+    const thread = { id: "talk-luna", with: luna, state: "open", last: letter, unread: 0, readSeq: 1 };
+    const answers: Record<string, unknown> = {
+      "/auth/me": { user: { id: "u-marta", publicKey: keyOf("Marta"), username: "Marta", avatar: "avatar-02" }, stats: { wins: 1, losses: 1, gamesPlayed: 2 }, rankBadge: null, balance: 5_000, language: "en" },
+      "/switches": { off: [] },
+      "/friends": { friends: [luna], asked: [], asking: [], blocked: [], code: "K7QM2X" },
+      "/letters": { threads: [], requests: [], from: "all" },
+      [`/profile/${luna.u}`]: { username: luna.name, avatar: luna.avatar, loadout: {}, trophies: [], stats: { wins: 1, winRate: 0.5, games: 2, classicWins: 0 } },
+      [`/letters/with/${luna.u}`]: { thread: null, letters: [], may: "open" },
+      "/letters/send": { letter, thread }
+    };
+    await mockSocial(page);
+    await page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "letters-e2e-token"));
+    await page.route((url) => Number(url.port) === serverPort, (route) => {
+      const said = answers[new URL(route.request().url()).pathname];
+      return route.fulfill({ status: said === undefined ? 404 : 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, json: said ?? { error: "not_found" } });
+    });
+    await page.goto("/");
+    const row = page.getByRole("button", { name: "Profile of LunaDeals" });
+    await expect(async () => {
+      await friendsOf(page).press("Enter");
+      await expect(row).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await row.press("Enter");
+    const card = page.getByRole("dialog", { name: "LunaDeals", exact: true });
+    await expectModalDialog(card);
+    const [close, message, more] = ["Close", "Message", "LunaDeals: more"].map((name) => card.getByRole("button", { name, exact: true })) as [Locator, Locator, Locator];
+    await expect(close).toBeFocused();
+    await expect(message).toHaveAccessibleName("Message");
+    await expect(message).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Tab");
+    await expect(message).toBeFocused();
+    await page.keyboard.press("Enter");
+    const field = card.getByRole("textbox", { name: "Write to LunaDeals" });
+    await expect(field).toBeFocused();
+    await expect(message).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.type("Hello");
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveValue("");
+    await expect(field).toBeFocused();
+    await expect(card.locator(".cardLetter").getByRole("status"), "told that it has gone").toHaveText("You: Hello");
+    // Out of the field Tab goes round in the card: with nothing to send its button is no stop.
+    for (const next of [close, message, more]) {
+      await page.keyboard.press("Tab");
+      await expect(next).toBeFocused();
+    }
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(row).toBeFocused();
+  });
+
   test("a friend's link is answered with the keyboard, and Escape says no", async ({ page, request }) => {
     test.setTimeout(90_000);
     const made = async (who: string): Promise<{ readonly name: string; readonly token: string }> => {

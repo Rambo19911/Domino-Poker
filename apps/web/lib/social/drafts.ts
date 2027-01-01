@@ -87,6 +87,13 @@ function draftOf(talk: string): Draft {
   return known;
 }
 
+/** Whether the player has begun to write in this talk and not sent it. */
+export const hasDraft = (talk: string): boolean => draftOf(talk).get().text !== "";
+
+/** The writer's own words stand in the talk after all that was there as they went. `ownWords`: of a line; none of another's. */
+export const cameAmong = <Line extends { readonly seq: number }>(lines: readonly Line[], ownWords: (line: Line) => string | null | undefined, { text, after }: Sent): boolean =>
+  after !== null && lines.some((line) => line.seq > after && ownWords(line) === text);
+
 /**
  * What the player has begun to write in a talk, and what of theirs is on its way. It is there again when the talk is opened
  * again, or the page is loaded again, until the tab is closed; and as long as there is any the page does not load itself anew.

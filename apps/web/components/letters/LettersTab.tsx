@@ -19,6 +19,9 @@ import { WhoMayWrite } from "./WhoMayWrite";
 /** They come with this part of the window, and are not in the page's first load. */
 export { letterTexts } from "../../lib/letters/texts";
 export { ReportWindow } from "./ReportWindow";
+/** What of them is on a player's card. */
+export { TalkOfTwo } from "../../lib/letters/TalkOfTwo";
+export { CardLine } from "../profile/CardLine";
 
 export interface LettersTabProps {
   readonly token: string;

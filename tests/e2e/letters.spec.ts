@@ -239,6 +239,39 @@ test("a stranger of today's table writes one letter, and can write the next one 
   await expect(letters(bens)).toHaveCount(3);
 });
 
+test("what is begun on a player's card goes on in the tab and back, and the letter from the card waits for a yes like any other", async ({ browser }) => {
+  const [anna, ben] = await twoStrangers();
+  const annas = await visit(browser, { token: anna.token });
+  const bens = await visit(browser, { token: ben.token });
+  await Promise.all([openLetters(annas), openLetters(bens)]);
+  const card = annas.locator(".playerCardDialog");
+  const line = card.getByRole("textbox", { name: `Write to ${ben.name}` });
+  const openCard = () => friends(annas).getByRole("button", { name: `Profile of ${ben.name}` }).first().click();
+  await openCard();
+  await card.getByRole("button", { name: "Message", exact: true }).click();
+  await expect(line).toBeFocused();
+  await annas.keyboard.type("Good game!");
+  await annas.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+
+  await friends(annas).getByRole("button", { name: `Write to ${ben.name}` }).click();
+  await expect(field(annas)).toHaveValue("Good game!");
+  await field(annas).fill("Good game! Once more?");
+  await openCard();
+  await expect(line).toHaveValue("Good game! Once more?");
+  await line.press("Enter");
+  await expect(card.locator(".cardLetter")).toHaveText(`${ben.name} has not accepted yet`);
+
+  await requests(bens).locator(".ltThread").click();
+  await expect(letters(bens)).toContainText("Good game! Once more?");
+  await talk(bens).getByRole("button", { name: /^Accept/u }).click();
+  await expect(line, "the yes opens the line on the card that is still there").toBeVisible();
+  await line.fill("At eight?");
+  await line.press("Enter");
+  await expect(letters(bens)).toHaveCount(2);
+  await expect(line).toHaveAttribute("placeholder", "You: At eight?");
+});
+
 test("a yes on one page and a no on another at the same moment: both show the same, and so does the other player's", async ({ browser }) => {
   const [anna, ben] = await twoStrangers();
   await write(anna, ben, "Hello");
@@ -365,6 +398,29 @@ for (const [how, motion] of [["the sheet of the first letter to somebody flies o
       expect(await letters(page).last().evaluate((row) => parseFloat(getComputedStyle(row).animationDuration) > 0.05)).toBe(moves);
     }
     await expect(page.locator(".sentLetter")).toHaveCount(0);
+  });
+
+for (const size of [COMPUTER, PHONE])
+  test(`the sheet of the first letter flies off from a player's card as well, over the card, once (${size.width} px)`, async ({ browser }) => {
+    const [anna, ben] = await twoFriends();
+    let flown = async (): Promise<readonly string[]> => [];
+    const page = await visit(browser, { token: anna.token, motion: "no-preference", size }, async (opened) => void (flown = await noteAll(opened, "sentLetter")));
+    await openFriends(page);
+    await friends(page).getByRole("button", { name: `Profile of ${ben.name}` }).first().click();
+    const card = page.locator(".playerCardDialog");
+    await card.getByRole("button", { name: "Message", exact: true }).click();
+    const line = card.getByRole("textbox", { name: `Write to ${ben.name}` });
+    await line.fill("Shall we play at eight?");
+    await line.press("Enter");
+    const sheet = page.locator(".sentLetter");
+    await expect(sheet).toBeVisible();
+    expect(await sheet.evaluate((flying) => Number(getComputedStyle(flying).zIndex) > Number(getComputedStyle(document.querySelector(".modalBackdrop:has(.playerCardDialog)")!).zIndex)), "over the card").toBe(true);
+    await expect(sheet).toHaveCount(0);
+    await expect(line).toHaveAttribute("placeholder", "You: Shall we play at eight?");
+    await line.fill("Or at nine?");
+    await line.press("Enter");
+    await expect(line).toHaveAttribute("placeholder", "You: Or at nine?");
+    expect(await flown()).toHaveLength(1);
   });
 
 test("while it is written sign by sign a letter stands where it will stand, each sign on the line of its word", async ({ browser }) => {

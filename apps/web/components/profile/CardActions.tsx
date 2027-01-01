@@ -24,7 +24,10 @@ import { ShareSign } from "../share/ShareButton";
 import { useShare } from "../share/useShare";
 import type { Shared } from "../share/ways";
 import { Button, type ButtonVariant } from "../ui/Button";
+import { ChatIcon } from "../ui/ChatIcon";
+import { IconButton } from "../ui/IconButton";
 import { Presence } from "../usePresence";
+import { useCardLetter, type CardLetter } from "./useCardLetter";
 
 export interface CardActionsProps {
   readonly labels: AppStrings;
@@ -44,10 +47,11 @@ export interface CardActionsProps {
 
 /**
  * What a player can do about another one from their card, wherever it opens: ask, answer, remove, block. On their own card
- * it is the own link. `part`: the foot of the card, one line that is kept from the first moment. `window`: what is asked or
- * opened over the card; it goes beside its dialog, not into it. Nothing is asked of the server before there is a card.
+ * it is the own link. `part`: the foot of the card, one row that is kept from the first moment. `line`: under all that
+ * scrolls, where a letter to them is written. `window`: what is asked or opened over the card; it goes beside its dialog,
+ * not into it. Nothing is asked of the server before there is a card.
  */
-export function useCardActions({ labels, locale, person, nameId, ownToken, isAtTable, playClick, onLeave }: CardActionsProps): { readonly part: ReactNode; readonly window: ReactNode } {
+export function useCardActions({ labels, locale, person, nameId, ownToken, isAtTable, playClick, onLeave }: CardActionsProps): { readonly part: ReactNode; readonly line?: ReactNode; readonly window: ReactNode } {
   const { token, key } = useWhoLooks(person.u, ownToken);
   const canRegister = useContext(GuestAsksContext) !== null;
   const words = useFriendWords(token !== null || canRegister, locale);
@@ -58,9 +62,18 @@ export function useCardActions({ labels, locale, person, nameId, ownToken, isAtT
   // What the player does themselves is seen at once.
   const offer = cardOffer(key, person.u, useSteady(lists, isBusy && !deed.isBusy && asked === null), canRegister);
   const { share, isOpen, close } = useShare();
+  const { message, line } = useCardLetter({
+    labels,
+    locale,
+    person,
+    reader: readerOf(token, key, person.u),
+    isBlocked: isBlocked(offer),
+    isBusy,
+    playClick
+  });
 
   if (offer.is === "nothing") return { part: null, window: null };
-  if (words === null) return { part: <div className="cardActions" />, window: null };
+  if (words === null) return { part: <div className="cardActions" />, line, window: null };
   const variant = variantBeside(isAtTable);
   if (offer.is === "register") return { part: <RegisterFirst person={person} variant={variant} words={words} playClick={playClick} onLeave={onLeave} />, window: null };
   if (offer.is === "ownLink")
@@ -72,14 +85,19 @@ export function useCardActions({ labels, locale, person, nameId, ownToken, isAtT
     part: (
       <MenuInListContext.Provider value={onMenu}>
         <div className="cardActions" {...hand}>
-          {offer.is === "unknown" ? <NotKnown hasFailed={hasFailed} words={words} /> : <Between offer={offer} name={person.name} nameId={nameId} deed={deed} variant={variant} labels={labels} words={words} playClick={playClick} onAsk={setAsked} />}
+          {offer.is === "unknown" ? <NotKnown hasFailed={hasFailed} words={words} /> : <Between offer={offer} message={message} name={person.name} nameId={nameId} deed={deed} variant={variant} labels={labels} words={words} playClick={playClick} onAsk={setAsked} />}
         </div>
         <Problem offer={offer} deed={deed} name={person.name} words={words} />
       </MenuInListContext.Provider>
     ),
+    line,
     window: <AskedFirst deed={asked} isAtTable={isAtTable} person={person} token={token} labels={labels} words={words} playClick={playClick} onClose={() => setAsked(null)} />
   };
 }
+
+/** The account, if it looks at the card of another one. */
+const readerOf = (token: string | null, key: PublicKey | null, other: PublicKey): Viewer | null => (token === null || key === null || key === other ? null : { token, key });
+const isBlocked = (offer: CardOffer): boolean => offer.is === "between" && offer.says === "youBlocked";
 
 /** The place of what is between the two, until that is known. */
 const NotKnown = ({ hasFailed, words }: { readonly hasFailed: boolean; readonly words: FriendTexts }) => <p>{hasFailed && words("loadFailed")}</p>;
@@ -150,8 +168,9 @@ type Offered = Extract<CardOffer, { readonly is: "between" }>;
 type Doing = ReturnType<typeof useDeed>;
 
 /** What is between the two, what one press does about it, and under three dots what is asked about first. */
-function Between({ offer: { says, deeds, more }, name, nameId, deed: { send, isBusy }, variant, labels, words, playClick, onAsk }: Pick<CardActionsProps, "nameId" | "labels" | "playClick"> & {
+function Between({ offer: { says, deeds, more }, message, name, nameId, deed: { send, isBusy }, variant, labels, words, playClick, onAsk }: Pick<CardActionsProps, "nameId" | "labels" | "playClick"> & {
   readonly offer: Offered;
+  readonly message: CardLetter["message"];
   readonly name: string;
   readonly deed: Doing;
   readonly variant: ButtonVariant;
@@ -169,14 +188,37 @@ function Between({ offer: { says, deeds, more }, name, nameId, deed: { send, isB
     decline: <Sign key="decline" is="no" label={words("decline")} nameId={nameId} isBusy={isBusy} onPress={press("decline")} />,
     accept: <Sign key="accept" is="yes" label={words("accept")} nameId={nameId} isBusy={isBusy} onPress={press("accept")} />
   };
+  const isStranger = deeds.includes("ask");
+  const write = isStranger ? <Message now={message} isSign={false} variant="secondary" room={<span className="cardMessageRoom" />} /> : <Message now={message} isSign={deeds.length > 0} variant={variant} />;
   return (
     <>
       <p role="status">{says && words(says, { name })}</p>
+      {isStranger ? null : write}
       {deeds.map((each) => drawn[each])}
+      {isStranger ? write : null}
       {more.length === 0 ? null : (
         <MoreMenu label={words("more", { name })} items={more.map((each) => ({ label: words(each), isDanger: each === "block", onPress: () => onAsk(each) }))} playClick={playClick} />
       )}
     </>
+  );
+}
+
+/**
+ * Opens the line to write in, and closes it. `isSign`: beside words and other signs there is no room for a word of its own.
+ * It may come a moment after the others, and none of them moves then: it takes of the words' room, or has one kept (`room`).
+ */
+function Message({ now, isSign, variant, room = null }: { readonly now: CardLetter["message"]; readonly isSign: boolean; readonly variant: ButtonVariant; readonly room?: ReactNode }) {
+  if (now === "coming") return room;
+  if (now === null) return null;
+  const { label, longLabel, isOpen, onPress } = now;
+  return isSign ? (
+    <IconButton className="writeSign" label={longLabel} title={longLabel} aria-expanded={isOpen} onClick={onPress}>
+      <ChatIcon />
+    </IconButton>
+  ) : (
+    <Button variant={variant} aria-expanded={isOpen} onClick={onPress}>
+      {label}
+    </Button>
   );
 }
 

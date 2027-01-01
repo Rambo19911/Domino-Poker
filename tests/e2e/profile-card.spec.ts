@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { league, TEAM_PRICE, TROPHY_IDS, type FriendLists } from "@domino-poker/shared";
+import { league, TEAM_PRICE, TROPHY_IDS, type FriendLists, type MayWrite, type social, type Talk } from "@domino-poker/shared";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { Client } from "pg";
 
 import { friendTexts } from "../../apps/web/lib/friends/texts";
+import { letterTexts } from "../../apps/web/lib/letters/texts";
 import { CLASSIC_RUN } from "./classic-run";
 import { CUP_RUN } from "./cup-mocks";
 import { serverOrigin, serverPort } from "./ports";
@@ -307,6 +308,118 @@ test.describe("what a player can do about another one", () => {
       await expect(foot(page)).toContainText("Asked");
       expect(server.asked).toBe(1);
       expect(await placesOf(page)).toEqual(before);
+    });
+
+  const letter = (text: string, mine: boolean): social.Letter => ({ seq: 1, at: Date.now() - 60_000, mine, text });
+  /** What the server tells of the letters with the player whose card it is. */
+  const talkOf = (may: MayWrite, state: social.ThreadRow["state"] | null = null): Talk => {
+    const hello = letter("Good evening", state !== "asks");
+    return { may, letters: state === null ? [] : [hello], thread: state === null ? null : { id: "talk", with: person, state, last: hello, unread: 0, readSeq: 1 } };
+  };
+  const messageOn = (page: Page, language: "en" | "lv" | "de" = "en"): Locator => foot(page).getByRole("button", { name: letterTexts(language)("message"), exact: true });
+  const field = (page: Page): Locator => windowOf(page).locator(".cardLetter input");
+  /** A phone's keyboard as high as this covers the page. */
+  const keyboard = (page: Page, height: number): Promise<void> =>
+    page.evaluate((covers) => {
+      const seen = window.visualViewport!;
+      Object.defineProperty(seen, "height", { configurable: true, get: () => innerHeight - covers });
+      seen.dispatchEvent(new Event("resize"));
+    }, height);
+  const still = (page: Page) => windowOf(page).evaluate((card) => Promise.all(card.getAnimations().map(({ finished }) => finished)).then(() => undefined));
+  /** Where all that stands on the card is, the card's upper edge first. */
+  const topsOf = (page: Page) => windowOf(page).evaluate((card) => [card, ...card.querySelectorAll(".cardName, .cardTrophy, .cardStats, .playerActions .uiButton, .cardActions > *")].map((part) => Math.round(part.getBoundingClientRect().y)));
+
+  for (const size of [...SIZES, { width: 360, height: 740 }])
+    test(`at a table: the line for a letter opens without a jump, is over a phone's keyboard, and keeps what was begun when the turn closes the card, ${size.width} px`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await signIn(page);
+      const table = await openRoomTable(page, AT_TABLE, [], { ...answersIn("en"), "/switches": { off: [] }, [`/letters/with/${LUNA}`]: talkOf("request") }, SEATED);
+      await friendsOnServer(page, NOBODY);
+      const open = async (): Promise<void> => {
+        await page.getByRole("button", { name: "Profile of Janis", exact: true }).click();
+        await expect(windowOf(page)).toContainText("59%");
+        await still(page);
+      };
+      await open();
+      await expect(messageOn(page)).toBeInViewport({ ratio: 1 });
+      await shoot(page, "letter-closed-en");
+      const before = await topsOf(page);
+      await messageOn(page).click();
+      await expect(field(page)).toBeFocused();
+      expect(await topsOf(page)).toEqual(before);
+      for (const each of [messageOn(page), field(page), windowOf(page).getByRole("button", { name: "Send", exact: true })]) await expect(each).toBeInViewport({ ratio: 1 });
+      await shoot(page, "letter-open-en");
+
+      await page.keyboard.type("Good game! Once mo");
+      if (size.width < 480) {
+        const covered = Math.round(size.height * 0.45);
+        await keyboard(page, covered);
+        await expect.poll(async () => ((box) => box!.y + box!.height)(await field(page).boundingBox())).toBeLessThanOrEqual(size.height - covered);
+        const card = (await windowOf(page).boundingBox())!;
+        expect(card.y).toBeGreaterThanOrEqual(0);
+        await shoot(page, "letter-keyboard-en");
+        await keyboard(page, 0);
+      }
+      table.show({ ...AT_TABLE, trick: [[6, 4], [6, 2], [6, 3]], turn: 0 });
+      await expect(windowOf(page)).toHaveCount(0);
+      await open();
+      await expect(field(page)).toHaveValue("Good game! Once mo");
+    });
+
+  // With every trophy, a team, a level and a long name there is no more in a card, and these languages have the widest words.
+  for (const [size, languages] of [[{ width: 360, height: 740 }, ["en", "de", "lv", "cs", "it", "uk"]], [COMPUTER, ["en", "de", "lv"]]] as const)
+    test(`at a table: whoever may be written to, the fullest card has room for it, ${size.width} px`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize(size);
+      await signIn(page);
+      const answers: Record<string, unknown> = { "/switches": { off: [] } };
+      await openRoomTable(page, AT_TABLE, [], answers, SEATED);
+      const server = await friendsOnServer(page, NOBODY);
+      const cases: readonly (readonly [string, FriendLists, Talk])[] = [
+        ["stranger", NOBODY, talkOf("request")],
+        ["asks", { ...NOBODY, asking: [person] }, talkOf("request")],
+        ["asked", { ...NOBODY, asked: [person] }, talkOf("waits", "waits")],
+        ["friend", { ...NOBODY, friends: [person] }, talkOf("open", "open")],
+        ["request", NOBODY, talkOf("open", "asks")],
+        ["far", NOBODY, talkOf("not_allowed")]
+      ];
+      for (const language of languages) {
+        Object.assign(answers, answersIn(language), { [`/profile/${LUNA}`]: { ...CARD, trophies: TROPHY_IDS, team: TEAM } });
+        await page.reload();
+        for (const [name, lists, talk] of cases) {
+          server.lists = lists;
+          answers[`/letters/with/${LUNA}`] = talk;
+          await page.locator(".openPlayer[aria-label$=Janis]").first().click();
+          await expect(windowOf(page)).toContainText("341");
+          await expect(foot(page).getByRole("button").first()).toBeVisible();
+          await still(page);
+          const button = foot(page).locator("[aria-expanded]:not([aria-haspopup])").filter({ visible: true });
+          // A phone has no room for it beside a question and its two answers.
+          const hasButton = !["request", "far"].includes(name) && !(name === "asks" && size.width < 480);
+          await expect(button, `${name}, ${language}`).toHaveCount(hasButton ? 1 : 0);
+          if (hasButton) {
+            const before = await topsOf(page);
+            await button.click();
+            if (size === COMPUTER) expect(await topsOf(page), `${name}, ${language}: nothing jumps`).toEqual(before);
+            await expect(button).toBeInViewport({ ratio: 1 });
+          }
+          const line = windowOf(page).locator(".cardLetter");
+          if (hasButton || name === "request") await expect(line).toBeInViewport({ ratio: 1 });
+          else expect(await line.evaluate((element) => element.childElementCount)).toBe(0);
+          await shoot(page, `letter-${name}-${language}`);
+          const wrong = await windowOf(page).evaluate((card) => {
+            const row = card.querySelector<HTMLElement>(".cardActions")!;
+            const parts = [...card.querySelectorAll<HTMLElement>(".cardActions > *, .cardActions button, .cardLetter p:not(.srOnly), .cardLetter button")];
+            return [
+              ...(row.offsetHeight > 44 ? [`${row.offsetHeight}px high: ${row.textContent}`] : []),
+              ...[row, ...parts].filter((part) => part.scrollWidth > part.clientWidth + 1).map((part) => `cut off: ${part.textContent}`)
+            ];
+          });
+          expect.soft(wrong, `${name}, ${language}`).toEqual([]);
+          await page.keyboard.press("Escape");
+          await expect(windowOf(page)).toHaveCount(0);
+        }
+      }
     });
 
   for (const size of [COMPUTER, PHONE, { width: 360, height: 640 }])

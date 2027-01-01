@@ -19,6 +19,7 @@ export function useAboveKeyboard(box: RefObject<HTMLElement | null>): void {
     seen.addEventListener("resize", fit);
     seen.addEventListener("scroll", fit);
     return () => {
+      element.style.paddingBottom = "";
       seen.removeEventListener("resize", fit);
       seen.removeEventListener("scroll", fit);
     };
