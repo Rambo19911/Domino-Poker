@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dayDeal } from "@domino-poker/core/pyramid";
-import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type DailyRewards, type FriendLists, type InvitedFriends, type MyTeam, type PublicKey, type PyramidDay, type PyramidFinished, type social, type TreeView, type update, type WheelView } from "@domino-poker/shared";
+import { PYRAMID_CLEAR_COINS, pyramidDealText, type cup, type DailyRewards, type FriendLists, type InvitedFriends, type Letters, type MyTeam, type PublicKey, type PyramidDay, type PyramidFinished, type social, type Talk, type TreeView, type update, type WheelView } from "@domino-poker/shared";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 import { analystTexts } from "../../apps/web/lib/analyst/texts";
 import { friendTexts } from "../../apps/web/lib/friends/texts";
+import { letterTexts } from "../../apps/web/lib/letters/texts";
 import { leagueTexts } from "../../apps/web/lib/league/texts";
 import { TEAMS_NAME } from "../../apps/web/lib/teams/brand";
 import { teamTexts } from "../../apps/web/lib/teams/texts";
@@ -132,7 +133,7 @@ async function overTiles(window: Locator): Promise<void> {
 /** Small menus, a phone's sheets and the windows that are a phone's whole screen: no frame. */
 const isFrameless = (name: string, { width, height }: Size): boolean =>
   /^(?:bid|reactions|lobby-chat|classic-chat|cup-chat|cup-grid-table|friends-more)$/u.test(name) ||
-  (width <= 480 && /^(?:vault|store|friends(?:-nobody|-called|-invited.*)?$|league(?!-rules))/u.test(name)) ||
+  (width <= 480 && /^(?:vault|store|friends(?:-nobody|-called|-invited.*|-letters.*)?$|league(?!-rules))/u.test(name)) ||
   (Math.min(width, height) <= 480 && name === "review") ||
   (width <= 768 && width < height && name.startsWith("gifts"));
 
@@ -378,6 +379,20 @@ const NO_FRIENDS: FriendLists = { friends: [], asked: [], asking: [], blocked: [
 const personsOf = (...names: readonly string[]): FriendLists["friends"] => names.map((name, nth) => ({ u: keyOf(name), name, avatar: `avatar-0${nth + 1}` }));
 const FRIENDS: FriendLists = { ...NO_FRIENDS, friends: personsOf(...Object.keys(FRIENDS_AT)), asked: personsOf("Gatis_G"), asking: personsOf("Another_Long_Name_20"), blocked: personsOf("Hugo", "Ilze_Is_Also_Blocked") };
 const FRIENDS_HERE = Object.entries(FRIENDS_AT).flatMap(([name, place]) => (place === undefined ? [] : [{ u: keyOf(name), friend: true, online: true, place } as const]));
+
+/** Three talks with all there is to see: new letters, an own one, short and long ones, a name as long as it may be. */
+const LETTERS = (() => {
+  const now = Date.now();
+  const said = ["Good evening! Shall we play Classic after eight?", "With pleasure. I am at work until eight, and then I have the whole evening: two games, or three if the first one goes as it did yesterday.", "Agreed.", "I have opened a table, come when you can", "👍"];
+  const letters = said.map((text, nth): social.Letter => ({ seq: nth + 1, at: now - (said.length - nth) * 50 * 60_000, mine: nth === 1 || nth === 2, text }));
+  const row = (name: string, last: social.ThreadRow["last"], unread: number): social.ThreadRow => ({ id: `talk-${name}`, with: { u: keyOf(name), name, avatar: "avatar-04" }, state: "open", last, unread, readSeq: 3 });
+  const threads = [row("Aleks77", letters[3]!, 0), row("Long_Name_Of_20_Char", { at: now - 86_400_000, mine: false, text: said[1]! }, 12), row("Benita", { at: now - 9 * 86_400_000, mine: true, text: "See you on Saturday" }, 0)];
+  return {
+    list: { threads, requests: [], from: "all" } satisfies Letters,
+    talk: { thread: threads[0]!, letters, may: "open" } satisfies Talk,
+    met: { met: personsOf("Gatis_G", "Another_Long_Name_20", "Wwwwwwwwwwwwwwwwwwww") }
+  };
+})();
 
 /** Who came by the player's link: nobody, somebody half-way, and twelve with somebody in every state there is. */
 const NOBODY_CAME: InvitedFriends = { invited: [], played: 0, own: null };
@@ -661,6 +676,39 @@ const SCENES: Readonly<Record<string, Scene>> = {
     await open(friendsOf(page), friends);
     await expect(friends.locator('.decor[data-place="noFriends"] .decorPicture')).toHaveAttribute("data-ready", /.*/u);
     await look("friends-nobody", friends);
+  },
+
+  "the tab Letters": async (page, look) => {
+    await signIn(page);
+    await mockSocial(page, { online: FRIENDS_HERE, unread: { letters: 12, requests: 0, team: 0, teamRequests: 0, friends: 1 } });
+    const t = letterTexts(look.language as Locale);
+    const answers: Record<string, unknown> = { ...accountAnswers(look.language), "/switches": { off: [] }, "/friends": FRIENDS, "/friends/invited": NOBODY_CAME, "/letters": LETTERS.list, "/letters/met": LETTERS.met, [`/letters/with/${keyOf("Aleks77")}`]: LETTERS.talk, "/letters/translate": { translatedText: "Good evening! Shall we play Classic after eight?" } };
+    await serve(page, answers);
+    await page.goto("/");
+    const friends = await open(friendsOf(page), page.locator(".friendsDialog"));
+    await expect(friends.locator(".writeSign").first()).toBeVisible();
+    await look("friends-letters-friends", friends);
+    await friends.getByRole("tab").last().click();
+    await expect(friends.locator(".ltMet li")).toHaveCount(3);
+    if (look.phone) {
+      await look("friends-letters", friends, EVERY_THEME);
+      await friends.locator(".ltThread").first().click();
+    }
+    await expect(friends.locator(".ltTalk [data-seq]")).toHaveCount(5);
+    await friends.locator(".mpChatTranslateButton").first().click();
+    await expect(friends.locator(".mpChatTranslation")).toBeVisible();
+    await look("friends-letters-talk", friends, EVERY_THEME);
+    await friends.getByRole("button", { name: friendTexts(look.language as Locale)("rulesFirst") }).click();
+    const rules = page.locator(".rulesDialog");
+    await expect(rules).toContainText(t("rulesTranslate"));
+    await look("friends-rules-letters", rules);
+    await escape(page, rules);
+    Object.assign(answers, { "/letters": { ...LETTERS.list, threads: [] }, "/letters/met": { met: [] } });
+    await page.reload();
+    await open(friendsOf(page), friends);
+    await friends.getByRole("tab").last().click();
+    await expect(friends.locator('.decor[data-place="noWords"] .decorPicture')).toHaveAttribute("data-ready", /.*/u);
+    await look("friends-letters-nobody", friends);
   },
 
   "the windows over a team": async (page, look) => {

@@ -20,6 +20,7 @@ import { CallRows } from "./CallRows";
 import { JoinButton } from "./JoinButton";
 import { MoreMenu } from "./MoreMenu";
 import { PersonRow } from "./PersonRow";
+import { WriteSign } from "./WriteSign";
 
 /** What a row needs beside its person. The same object while nothing of it changes: a hundred rows are not drawn again for one. */
 export interface FriendRowWays {
@@ -36,6 +37,8 @@ export interface FriendRowWays {
   /** Asks whether that is to be done. */
   readonly askFirst: (deed: AskedDeed, person: social.Person) => void;
   readonly showBlocked: () => void;
+  /** The way to the letters with somebody; null: there are no letters. `label`: with the name in it. */
+  readonly letters: { readonly label: (name: string) => string; readonly open: (person: social.Person) => void } | null;
 }
 
 export interface FriendListProps {
@@ -113,8 +116,13 @@ const FriendRow = memo(function FriendRow({ friend, ways }: { readonly friend: s
   const feeId = useId();
   // Undefined: nothing is known of anybody, which is not the same as "not online".
   const now = useSocial((line) => (line === null ? undefined : (line.online.get(friend.u) ?? null)));
-  // On a phone the name needs the room, and the card the row opens has the same.
-  const more = isPhone ? null : <FriendMenu friend={friend} ways={ways} />;
+  const more = (
+    <>
+      {ways.letters === null ? null : <WriteSign label={ways.letters.label(friend.name)} onPress={() => ways.letters?.open(friend)} />}
+      {/* On a phone the name needs the room, and the card the row opens has the same. */}
+      {isPhone ? null : <FriendMenu friend={friend} ways={ways} />}
+    </>
+  );
   if (now === undefined) return <PersonRow person={friend} actions={() => more} />;
   const table = onJoin === undefined ? null : tableAt(now);
   const fee = feeOf(now);

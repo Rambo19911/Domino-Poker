@@ -106,6 +106,8 @@
 @import "../styles/share.css";
 /* The window Friends: a person's row, the list, and the own link beside it. */
 @import "../styles/friends.css";
+/* Its other tab, Letters: the talks, and the letters of two. After talk.css, whose lines it makes into bubbles. */
+@import "../styles/letters.css";
 /* The server's update: a bar over every screen. */
 @import "../styles/update-bar.css";
 /* What has just happened, said in a moment over any screen. */

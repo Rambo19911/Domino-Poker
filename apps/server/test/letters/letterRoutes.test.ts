@@ -12,6 +12,7 @@ import { createFriendHandler } from "../../src/friends/friendRoutes.js";
 import { createHealthHttpServer } from "../../src/httpServer.js";
 import { createLetterHandler } from "../../src/letters/letterRoutes.js";
 import { LetterService } from "../../src/letters/LetterService.js";
+import { talksOf } from "../../src/letters/talksOf.js";
 import type { SocialLink } from "../../src/social/SocialGateway.js";
 import { SocialHub } from "../../src/social/SocialHub.js";
 import { FriendStore } from "../../src/storage/FriendStore.js";
@@ -62,6 +63,7 @@ describe.each([
     let clock: FakeClock;
     let hub: SocialHub;
     let store: LetterStore;
+    let service: LetterService;
     let friends: FriendStore;
     let server: ReturnType<typeof createHealthHttpServer>;
     /** What the lobby and the tables have said, for all to read. */
@@ -106,7 +108,7 @@ describe.each([
         createScheduler: clock.createScheduler,
         log
       });
-      const service = new LetterService({ store: new LetterStore(db), accounts: storage, words: { filter: (text) => text.replace(/\bbad\b/gu, "****") }, hub, clock: clock.now, log });
+      service = new LetterService({ store: new LetterStore(db), talksOf: talksOf(storage), accounts: storage, words: { filter: (text) => text.replace(/\bbad\b/gu, "****") }, hub, clock: clock.now, log });
       const auth = {
         resolveToken: async (token: string) => {
           const user = await storage.getUserById(idOf(token));
@@ -578,6 +580,69 @@ describe.each([
         for (const reason of [`${longest}a`, "", "  ", "a\0b", 1, null]) expect(await report("ben", threadId, reason)).toBe("400 invalid_input");
         expect(await report("ben", threadId, longest)).toEqual({ answer: "reported" });
         expect(reasonLength).toBe(200);
+      });
+    });
+
+    describe("whom one has met today", () => {
+      const metBy = async (who: Name) => {
+        const [status, answer] = await request(who, "GET", "/letters/met");
+        return [status, (answer as { readonly met: readonly social.Person[] }).met] as const;
+      };
+      const person = async (name: Name) => ({ u: await keyOf(name), name, avatar: "avatar-01" });
+
+      it("are those of the tables of the last 24 hours, the last one first, and nobody the player has blocked", async () => {
+        expect(await metBy("ann")).toEqual([200, []]);
+        await met("ann", "ben");
+        clock.advance(HOUR);
+        await met("ann", "cid");
+        expect(await metBy("ann")).toEqual([200, [await person("cid"), await person("ben")]]);
+        await block("ann", "cid");
+        expect(await metBy("ann")).toEqual([200, [await person("ben")]]);
+        // Who is blocked is never told.
+        expect(await metBy("cid")).toEqual([200, [await person("ann")]]);
+        clock.advance(DAY - HOUR);
+        expect(await metBy("ann")).toEqual([200, []]);
+      });
+
+      it("are told to nobody else, and not while letters are switched off", async () => {
+        await met("ann", "ben");
+        expect(await request(null, "GET", "/letters/met")).toEqual([401, { error: "unauthorized" }]);
+        isOn = false;
+        expect(await request("ann", "GET", "/letters/met")).toEqual([503, { error: "switched_off" }]);
+      });
+    });
+
+    describe("an account that is deleted", () => {
+      /** As the administrator deletes it. */
+      const remove = async (name: Name): Promise<void> => {
+        const tell = await service.farewell(idOf(name));
+        await storage.hardDeleteUser(idOf(name));
+        tell();
+      };
+
+      it("takes its talks off every open page of the others, with what waited in them", async () => {
+        for (const [who, other] of [["ann", "ben"], ["ann", "cid"], ["cid", "ben"]] as const) await befriend(who, other);
+        await send("ann", "ben", "Hello");
+        await send("cid", "ben", "Hi");
+        await send("cid", "ann", "And you");
+        const [bens, cids] = [await come("ben"), await come("cid")];
+        expect(bens.waiting).toEqual({ letters: 2, requests: 0 });
+        await remove("ann");
+        expect(await newsOf(bens, cids)).toEqual([["talk; ann gone 0: them, Hello"], ["talk; ann gone 0: me, And you"]]);
+        expect([bens.told, cids.told]).toEqual([[{ letters: 1, requests: 0 }], [{ letters: 0, requests: 0 }]]);
+        expect((await lists("ben")).threads).toEqual(["cid open 1: them, Hi"]);
+        await remove("cid");
+        expect(await newsOf(bens)).toEqual([["talk; cid gone 0: them, Hi"]]);
+      });
+
+      it("is gone also for whoever still waits for its yes after a no, and who has blocked it hears nothing", async () => {
+        await met("ann", "ben", "cid");
+        await answer("ann", await talkOf("ben", "ann", "Hello"), false);
+        await send("ann", "cid", "Hi");
+        await block("cid", "ann");
+        const [bens, cids] = [await come("ben"), await come("cid")];
+        await remove("ann");
+        expect(await newsOf(bens, cids)).toEqual([["talk; ann gone 0: me, Hello"], []]);
       });
     });
 

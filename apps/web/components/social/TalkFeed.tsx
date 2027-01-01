@@ -34,6 +34,8 @@ export interface TalkFeedProps<Line extends TalkLine> extends Pick<TalkFieldProp
   readonly readSeq: number;
   /** The reader has seen everything up to this line. Told no more than once in two seconds. */
   readonly onRead: (seq: number) => void;
+  /** The reader has come near the first line, and there may be older ones. Told again and again while they are there. */
+  readonly onEarly?: () => void;
   readonly view: TalkView<Line>;
   /** Another one whenever something in a line is drawn in another way, though the line is the same: it may be higher then. */
   readonly shape?: string;
@@ -51,7 +53,7 @@ export function TalkFeed<Line extends TalkLine>(props: TalkFeedProps<Line>) {
   return <Talk key={props.talk} {...props} />;
 }
 
-function Talk<Line extends TalkLine>({ talk, lines, failed, readSeq, onRead, view, shape = "", send, maxLength, words, labels, locale }: TalkFeedProps<Line>) {
+function Talk<Line extends TalkLine>({ talk, lines, failed, readSeq, onRead, onEarly, view, shape = "", send, maxLength, words, labels, locale }: TalkFeedProps<Line>) {
   const box = useRef<HTMLDivElement>(null);
   const open = useRef<OpenTalkWays>(null);
   useAboveKeyboard(box);
@@ -62,7 +64,7 @@ function Talk<Line extends TalkLine>({ talk, lines, failed, readSeq, onRead, vie
           {failed ? <div className="talkEmpty">{failed}</div> : null}
         </div>
       ) : (
-        <OpenTalk ways={open} lines={lines} readSeq={readSeq} onRead={onRead} view={view} shape={shape} words={words} labels={labels} locale={locale} />
+        <OpenTalk ways={open} lines={lines} readSeq={readSeq} onRead={onRead} onEarly={onEarly} view={view} shape={shape} words={words} labels={labels} locale={locale} />
       )}
       <TalkField
         talk={talk}
@@ -88,16 +90,22 @@ interface OpenTalkWays {
 }
 
 interface OpenTalkProps<Line extends TalkLine> extends Pick<TalkFeedProps<Line>, "readSeq" | "onRead" | "view" | "words" | "labels" | "locale"> {
+  readonly onEarly: (() => void) | undefined;
   readonly ways: Ref<OpenTalkWays>;
   readonly shape: string;
   readonly lines: readonly Line[];
 }
 
-function OpenTalk<Line extends TalkLine>({ ways, lines, readSeq, onRead, view, shape, words, labels, locale }: OpenTalkProps<Line>) {
+function OpenTalk<Line extends TalkLine>({ ways, lines, readSeq, onRead, onEarly, view, shape, words, labels, locale }: OpenTalkProps<Line>) {
   const { drawn, last, news, toRead } = useMemo(() => numbersOf(lines, view), [lines, view]);
   const { feed, firstNew, below, onScroll, toEnd, onGrown } = useTalkPlace({ last, news, toRead, shape }, readSeq, onRead);
   useImperativeHandle(ways, () => ({ toEnd }));
   const keeps = useKeepsFocus(feed);
+  const scrolled = (): void => {
+    onScroll();
+    const { scrollTop, clientHeight } = feed.current!;
+    if (scrollTop < clientHeight) onEarly?.();
+  };
   const goDown = (event: MouseEvent<HTMLButtonElement>): void => {
     // The button goes: whoever has come to it by the keyboard is among the lines then.
     if (document.activeElement === event.currentTarget) feed.current?.focus({ preventScroll: true });
@@ -105,7 +113,7 @@ function OpenTalk<Line extends TalkLine>({ ways, lines, readSeq, onRead, view, s
   };
   return (
     <div className="talkView">
-      <div ref={feed} className="talkFeed" role="log" aria-label={words.label} tabIndex={0} onScroll={onScroll} {...keeps}>
+      <div ref={feed} className="talkFeed" role="log" aria-label={words.label} tabIndex={0} onScroll={scrolled} {...keeps}>
         {lines.some((line) => view.said(line) !== null) ? null : <EmptyPlace place="noWords">{words.empty}</EmptyPlace>}
         <Lines lines={drawn} firstNew={firstNew} view={view} isNew={words.isNew} gone={words.gone} labels={labels} locale={locale} onGrown={onGrown} />
       </div>

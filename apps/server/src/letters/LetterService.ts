@@ -10,7 +10,9 @@ import { FirstLetters } from "./FirstLetters.js";
 import { mayWrite } from "./mayWrite.js";
 
 export interface LetterServiceOptions {
-  readonly store: Pick<LetterStore, "between" | "write" | "list" | "talkOf" | "read" | "readUpTo" | "answer" | "report" | "lettersFrom" | "setLettersFrom">;
+  readonly store: Pick<LetterStore, "between" | "write" | "list" | "talkOf" | "read" | "readUpTo" | "answer" | "report" | "lettersFrom" | "setLettersFrom" | "metToday">;
+  /** Everybody the account has a talk with (`talksOf`). */
+  readonly talksOf: (userId: string) => Promise<readonly string[]>;
   readonly accounts: Pick<ProfileStore, "getProfileByKey">;
   /** The words the chats mask. */
   readonly words: Pick<ChatModerationService, "filter">;
@@ -54,6 +56,12 @@ export class LetterService {
     const { store, clock } = this.options;
     const [rows, from = "all"] = await Promise.all([store.list(me, clock()), store.lettersFrom(me)]);
     return { threads: rows.filter((row) => !asks(row)), requests: rows.filter(asks), from };
+  }
+
+  /** Whom the player has sat at a table with lately, the last one first: whoever they have blocked is not among them. */
+  async metToday(me: string): Promise<{ readonly met: readonly social.Person[] }> {
+    const people = await this.options.store.metToday(me, this.options.clock());
+    return { met: people.map(({ publicKey: u, name, avatar }) => ({ u, name, avatar })) };
   }
 
   /** What waits for an account (`SocialHubOptions.lettersWait`). */
@@ -123,6 +131,19 @@ export class LetterService {
       const talk = await this.options.store.talkOf(me, other, this.options.clock());
       if (talk !== undefined) await this.say(me, talk);
     });
+  }
+
+  /**
+   * The account is about to be deleted, and its talks with it. To be asked while it is there, for then nobody can say any more
+   * who had one; what it gives tells them, once it is gone.
+   */
+  async farewell(userId: string): Promise<() => void> {
+    const { hub, store, talksOf, clock } = this.options;
+    const readers = (await talksOf(userId)).filter((reader) => hub.isOnline(reader));
+    const talks = await Promise.all(readers.map(async (reader) => ({ reader, thread: await store.talkOf(reader, userId, clock()) })));
+    return () => {
+      for (const { reader, thread } of talks) if (thread !== undefined && thread.state !== "gone") this.tell(reader, thread);
+    };
   }
 
   /** The words of a letter, if the reader is one of its two. */

@@ -1,4 +1,4 @@
-import type { FriendLists, PublicKey } from "@domino-poker/shared";
+import type { FriendLists, PublicKey, social } from "@domino-poker/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { teamTexts } from "../../apps/web/lib/teams/texts";
@@ -125,8 +125,11 @@ test.describe("dialog accessibility", () => {
     const [rules, close] = [friends.getByRole("button", { name: "How friends work" }), friends.getByRole("button", { name: "Close" })];
     const [field, ask] = [friends.getByRole("textbox", { name: "Exact name of a player" }), friends.getByRole("button", { name: "Ask" })];
     const [row, join] = [friends.getByRole("listitem").getByRole("button").first(), friends.getByRole("button", { name: "Join LunaDeals" })];
+    const tab = friends.getByRole("tab", { name: "Friends" });
     await expect(join).toBeVisible();
 
+    await expect(tab).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(rules).toBeFocused();
     await page.keyboard.press("Enter");
     const told = page.locator(".rulesDialog");
@@ -169,7 +172,8 @@ test.describe("dialog accessibility", () => {
 
     await page.keyboard.press("Enter");
     await expectModalDialog(friends);
-    for (const next of [close, field, ask, row, join]) {
+    await expect(tab).toBeFocused();
+    for (const next of [rules, close, field, ask, row, join]) {
       await page.keyboard.press("Tab");
       await expect(next).toBeFocused();
     }
@@ -178,6 +182,74 @@ test.describe("dialog accessibility", () => {
     await expect(gone).toContainText("This table no longer exists.", { timeout: 30_000 });
     await expect(gone.getByRole("button", { name: "Open rooms" })).toBeFocused();
   });
+
+  for (const size of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    test(`a letter is found, answered and left with the keyboard alone (${size.width} px)`, async ({ page }) => {
+      await page.setViewportSize(size);
+      const isPhone = size.width < 768;
+      const [luna, dora] = ["LunaDeals", "Dora"].map((name) => ({ u: keyOf(name), name, avatar: "avatar-03" })) as [social.Person, social.Person];
+      const letter = { seq: 1, at: Date.now() - 60_000, mine: false, text: "Good evening" };
+      const thread = { id: "talk-luna", with: luna, state: "open", last: letter, unread: 1, readSeq: 0 };
+      const answer = { ...letter, seq: 2, mine: true, text: "Hello" };
+      const answers: Record<string, unknown> = {
+        "/auth/me": { user: { id: "u-marta", publicKey: keyOf("Marta"), username: "Marta", avatar: "avatar-02" }, stats: { wins: 1, losses: 1, gamesPlayed: 2 }, rankBadge: null, balance: 5_000, language: "en" },
+        "/switches": { off: [] },
+        "/friends": { friends: [luna], asked: [], asking: [], blocked: [], code: "K7QM2X" },
+        "/letters": { threads: [thread], requests: [], from: "all" },
+        "/letters/met": { met: [dora] },
+        [`/letters/with/${luna.u}`]: { thread, letters: [letter], may: "open" },
+        "/letters/read": { thread: { ...thread, unread: 0, readSeq: 1 } },
+        "/letters/send": { letter: answer, thread: { ...thread, last: answer, unread: 0, readSeq: 1 } }
+      };
+      await mockSocial(page);
+      await page.addInitScript(() => localStorage.setItem("domino-poker-auth-token", "letters-e2e-token"));
+      await page.route((url) => Number(url.port) === serverPort, (route) => {
+        const said = answers[new URL(route.request().url()).pathname];
+        return route.fulfill({ status: said === undefined ? 404 : 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type" }, json: said ?? { error: "not_found" } });
+      });
+      await page.goto("/");
+
+      const window = page.getByRole("dialog", { name: "Friends", exact: true });
+      await expect(async () => {
+        await friendsOf(page).press("Enter");
+        await expect(window).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      await expectModalDialog(window);
+      await expect(window.getByRole("tab", { name: "Friends" })).toBeFocused();
+      await page.keyboard.press("ArrowRight");
+      const letters = window.getByRole("tab", { name: "Letters" });
+      await expect(letters).toBeFocused();
+      const [row, back, field] = [window.locator(".ltThread"), window.getByRole("button", { name: "All letters" }), window.getByRole("textbox", { name: "Letters: LunaDeals" })];
+      const signs = [window.getByRole("button", { name: "How friends work" }), window.getByRole("button", { name: "Close" })];
+      const met = ["Profile of Dora", "Write to Dora", "Add friend Dora"].map((name) => window.getByRole("button", { name }));
+      await expect(row).toBeVisible();
+      await expect(met[0]!).toBeVisible();
+      for (const next of [...signs, row, ...met]) {
+        await page.keyboard.press("Tab");
+        await expect(next).toBeFocused();
+      }
+      await expect(row, "told with its words and the hour they came").toHaveAccessibleName(/^LunaDeals Good evening \d\d:\d\d/u);
+      await row.focus();
+      await page.keyboard.press("Enter");
+      if (isPhone) await expect(back).toBeFocused();
+      await expect(window.getByText("Good evening").last()).toBeVisible();
+      await expect(async () => {
+        await page.keyboard.press("Tab");
+        await expect(field).toBeFocused({ timeout: 100 });
+      }).toPass({ timeout: 10_000 });
+      await page.keyboard.type("Hello");
+      await page.keyboard.press("Enter");
+      await expect(window.locator("[data-seq]")).toHaveCount(2);
+      await expect(field).toBeFocused();
+      if (isPhone) {
+        await back.press("Enter");
+        await expect(row).toBeFocused();
+      }
+      await page.keyboard.press("Escape");
+      await expect(window).toHaveCount(0);
+      await expect(friendsOf(page)).toBeFocused();
+    });
+  }
 
   test("a friend's link is answered with the keyboard, and Escape says no", async ({ page, request }) => {
     test.setTimeout(90_000);

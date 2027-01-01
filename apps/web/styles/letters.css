@@ -1,0 +1,397 @@
+/* The tab Letters of the window Friends (components/letters/): the talks on the left, the letters of one of them on the
+   right; on a phone one after the other. The talks and the people of today are the window's own rows (friends.css), the
+   letters are the lines of every talk (talk.css), each in a bubble. Colours come from tokens only. */
+
+/* The window's two tabs, in the place of its title. */
+.friendsTabs {
+  margin-right: auto;
+}
+
+.friendsTabs > .uiTabs {
+  gap: 6px;
+}
+
+.friendsTabs .uiTab {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: rgb(var(--muted-rgb) / 0.2);
+  font-size: 18px;
+}
+
+.friendsTabs .uiTab[aria-selected="true"] {
+  background: none;
+  color: var(--primary);
+}
+
+.friendsTabs .uiTab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* How much waits there; the row's name says it to who hears the page. */
+.friendsTabs .uiTab::after,
+.ltWhen > b {
+  box-sizing: border-box;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--coin);
+  color: var(--on-primary);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}
+
+.friendsTabs #friends-tab-friends::after {
+  content: var(--friends-wait, none);
+  content: var(--friends-wait, none) / "";
+}
+
+.friendsTabs #friends-tab-letters::after {
+  content: var(--letters-wait, none);
+  content: var(--letters-wait, none) / "";
+}
+
+.friendsPanel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The way to somebody's letters, in their row. */
+.writeSign.uiIconButton {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: none;
+}
+
+.writeSign > .reliefIcon {
+  --size: 26px;
+}
+
+.yesNo[data-is="add"] {
+  color: var(--primary);
+}
+
+.ltPane {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 370px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.ltList {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid rgb(var(--text-primary-rgb) / 0.1);
+}
+
+.ltList[hidden] {
+  display: none;
+}
+
+/* Without a talk and without anybody of today there is no list: the envelope has the whole window. */
+.ltList:has(> .ltRows:empty) {
+  display: none;
+}
+
+.ltPane:has(> .ltList > .ltRows:empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A talk is lit from one edge of the column to the other. */
+.friendsRows.ltRows {
+  padding: 4px 0 18px;
+}
+
+.ltRows :is(.personRow, .friendsCount) {
+  padding: 0 18px 0 var(--side);
+}
+
+.personRow.ltThread {
+  width: 100%;
+  min-height: 64px;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ltThread[aria-current] {
+  background: linear-gradient(90deg, rgb(var(--primary-rgb) / 0.24), rgb(var(--primary-rgb) / 0.05));
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.ltThread:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .ltThread:not([aria-current]):hover {
+    background: rgb(var(--primary-rgb) / 0.07);
+  }
+}
+
+.ltThread .personWords > small {
+  font-size: 14px;
+}
+
+.ltThread[data-unread] .personWords > b {
+  font-weight: 700;
+}
+
+/* On the light of the open one the quieter colour would be too dark. */
+.ltThread:is([data-unread], [aria-current]) .personWords > small {
+  color: var(--text-primary);
+}
+
+.ltWhen {
+  display: grid;
+  flex: none;
+  gap: 4px;
+  align-self: start;
+  justify-items: end;
+  padding-top: 11px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+/* The people of today stand apart from the talks over them. */
+.ltRows > ul + .ltMet {
+  margin-top: 12px;
+}
+
+.ltTalk {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 24px 22px;
+}
+
+.ltHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -24px;
+  padding: 0 18px 8px 16px;
+  border-bottom: 1px solid rgb(var(--text-primary-rgb) / 0.1);
+}
+
+.ltWith {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 8px;
+}
+
+.ltWith > .openPlayer {
+  --open-ring: 2px;
+  --open-out: -2px;
+
+  border-radius: var(--radius-md);
+}
+
+@media (hover: hover) {
+  .ltWith > .openPlayer:hover {
+    background: rgb(var(--primary-rgb) / 0.07);
+  }
+}
+
+.ltBack.uiIconButton {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+}
+
+/* ── The letters, each in a bubble ── */
+.ltTalk > .talk {
+  --talk-text: 16px;
+  --talk-time: 12px;
+  --talk-row: 22px;
+  --talk-gap: 12px;
+}
+
+/* The words and the hour are in the bubble, the sign that translates stands beside it. What is left of the row is free. */
+.ltTalk .talkSaid {
+  --end: 16px 16px 16px;
+
+  grid-template-columns: minmax(0, max-content) auto 44px minmax(0, 1fr);
+  gap: 0;
+  padding-right: 9%;
+}
+
+.ltTalk .talkSaid::before {
+  grid-area: 1 / 1 / 2 / 3;
+  border-radius: 4px var(--end);
+  background: rgb(var(--text-primary-rgb) / 0.09);
+  content: "";
+}
+
+.ltTalk .talkSaid[data-own] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) auto;
+  padding: 0 0 0 20%;
+}
+
+.ltTalk .talkSaid[data-own]::before {
+  grid-area: 1 / 2 / 2 / 4;
+  border-radius: 16px 4px 16px 16px;
+  background: rgb(var(--primary-rgb) / 0.18);
+}
+
+/* What one of them writes in one go stands together. */
+.ltTalk .talkSaid:not([data-own]) + .talkSaid:not([data-own]),
+.ltTalk .talkSaid[data-own] + .talkSaid[data-own] {
+  margin-top: calc(4px - var(--talk-gap));
+}
+
+/* Whose words they are is seen by the side they stand on. */
+.ltTalk .talkSaid > :first-child {
+  display: none;
+}
+
+.ltTalk .talkHead {
+  display: contents;
+}
+
+.ltTalk .talkHead > b {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.ltTalk .talkWords {
+  z-index: 0;
+  grid-area: 1 / 1;
+  padding: 9px 0 9px 14px;
+}
+
+.ltTalk .talkHead > time {
+  z-index: 0;
+  grid-area: 1 / 2;
+  align-self: end;
+  padding: 0 14px 9px 10px;
+  line-height: 20px;
+}
+
+.ltTalk .talkSaid[data-own] > .talkWords {
+  grid-column: 2;
+}
+
+.ltTalk .talkSaid[data-own] > .talkHead > time {
+  grid-column: 3;
+}
+
+.ltTalk .talkHead > .mpChatTranslateButton {
+  grid-area: 1 / 3;
+  align-self: center;
+  justify-self: end;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  border-color: transparent;
+  background: none;
+}
+
+.ltTalk .mpChatTranslateButton .iconSvg {
+  width: 21px;
+  height: 21px;
+}
+
+@media (min-width: 1600px) and (min-height: 860px) {
+  .ltTalk > .talk {
+    --talk-text: 17px;
+    --talk-time: 13px;
+    --talk-row: 24px;
+  }
+}
+
+/* A window no wider than a tablet: the letters need the room more than the list. */
+@media (max-width: 960px) {
+  .ltPane {
+    grid-template-columns: minmax(230px, 36%) minmax(0, 1fr);
+  }
+}
+
+@media (orientation: portrait) and (max-width: 768px) {
+  .friendsTabs {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .friendsHead:has(> .friendsTabs) {
+    gap: 6px;
+  }
+
+  .friendsTabs .uiTab {
+    flex: 1 0 auto;
+    padding: 0 10px;
+    font-size: 16px;
+  }
+
+  .ltPane {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ltList,
+  .ltTalk {
+    flex: 1;
+    border: 0;
+  }
+
+  .ltRows :is(.personRow, .friendsCount) {
+    padding: 0 10px 0 var(--side);
+  }
+
+  .writeSign.uiIconButton {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Over those of today's tables it has the room they leave, and is never without one. */
+  .ltRows > .emptyPlace {
+    flex: 1 0 240px;
+  }
+
+  .ltTalk {
+    padding: 0 12px 12px;
+  }
+
+  .ltHead {
+    gap: 0;
+    margin: 0 -12px;
+    padding: 0 8px 6px;
+  }
+
+  .ltTalk .talkSaid {
+    grid-template-columns: minmax(0, max-content) auto 42px minmax(0, 1fr);
+    padding-right: 0;
+  }
+
+  .ltTalk .talkSaid[data-own] {
+    padding-left: 16%;
+  }
+}

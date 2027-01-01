@@ -37,6 +37,11 @@ export class LatestAnswer<Said> extends Kept<{ readonly token: string; readonly 
     return said;
   }
 
+  /** A question is on its way or was never answered: there may be more than what is known. */
+  get isBehind(): boolean {
+    return this.questions > this.answered;
+  }
+
   /** What is so now, by what the player has just done: an answer that is on its way meanwhile is older than that. */
   note(token: string, said: Said): void {
     this.tell(this.next(), token, said);

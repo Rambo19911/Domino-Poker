@@ -3,7 +3,8 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import { FriendsWindow } from "../../components/friends/FriendsWindow";
-// The window asks for its words as it opens, and the first test would not wait for the file to be read.
+// The window asks for its words and for the tab Letters as it opens, and the first test would not wait for the files to be read.
+import "../../components/letters/LettersTab";
 import "../../lib/friends/texts";
 import { getAppStrings, type Locale } from "../../lib/i18n";
 import type { Table } from "../../lib/shell/useInviteLink";
@@ -59,7 +60,9 @@ export const server = {
   /** Every search and every deed, in order. */
   sent: [] as Sent[],
   /** The parts of the game that are off. */
-  off: [] as readonly SwitchKey[]
+  off: [] as readonly SwitchKey[],
+  /** What the server of letters says; null: letters are switched off. `null` from it: there is no connection. */
+  letters: null as ((path: string, body: unknown) => Response | null) | null
 };
 
 const DONE: readonly Reply[] = ["asked", "friends", "declined", "removed", "blocked", "unblocked"];
@@ -103,14 +106,15 @@ export const onPhone = (): void => stubMedia(/portrait|reduced-motion/u);
 beforeEach(() => {
   vi.useFakeTimers();
   stubSockets();
-  Object.assign(server, { lists: listsOf(["Ben", "Anna", "Carl"]), delay: 0, asked: 0, invited: invitedOf([]), askedInvited: 0, players: [], replies: {}, sent: [], off: [] });
+  Object.assign(server, { lists: listsOf(["Ben", "Anna", "Carl"]), delay: 0, asked: 0, invited: invitedOf([]), askedInvited: 0, players: [], replies: {}, sent: [], off: [], letters: null });
   token = `token-${(tests += 1)}`;
   stubMedia(/reduced-motion/u);
   vi.stubGlobal("fetch", (address: string, init: RequestInit = {}) => {
     const url = new URL(address);
-    if (url.pathname === "/switches") return Promise.resolve(Response.json({ off: server.off }));
-    if (!url.pathname.startsWith("/friends")) return new Promise(() => undefined);
-    const answer = answerTo(url, init);
+    if (url.pathname === "/switches") return Promise.resolve(Response.json({ off: server.letters === null ? [...server.off, "letters"] : server.off }));
+    const isLetters = url.pathname.startsWith("/letters") && server.letters !== null;
+    if (!isLetters && !url.pathname.startsWith("/friends")) return new Promise(() => undefined);
+    const answer = isLetters ? server.letters!(url.pathname.slice("/letters".length) + url.search, init.body === undefined ? null : JSON.parse(String(init.body))) : answerTo(url, init);
     const say = (): Response => {
       if (answer === null) throw new Error("offline");
       return answer;

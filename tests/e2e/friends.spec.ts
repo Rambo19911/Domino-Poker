@@ -649,7 +649,7 @@ test.describe("a hundred friends", () => {
     const { page, line } = await listOf(browser, COMPUTER);
     const opener = row(page, shown).getByRole("button").first();
     await friendsWindow(page).getByRole("button", { name: "Close" }).focus();
-    for (let nth = 0; nth < 120 && !(await opener.evaluate((one) => one === document.activeElement)); nth += 1) await page.keyboard.press("Tab");
+    for (let nth = 0; nth < 200 && !(await opener.evaluate((one) => one === document.activeElement)); nth += 1) await page.keyboard.press("Tab");
     await expect(opener).toBeFocused();
     line.tell(comes(shown));
     await expect(friendsWindow(page).getByRole("listitem").first()).toContainText(shown.name);
