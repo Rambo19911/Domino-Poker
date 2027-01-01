@@ -17,7 +17,7 @@ interface Said {
   readonly otherwise: readonly Play[];
 }
 
-/** Somebody who sits down at tables of Domino Poker, and says at once what they play whenever it is their turn. */
+/** Somebody who sits down at tables of Domino Poker, and says what they play whenever it is their turn: at once, or after `thinksMs`. */
 export class TablePlayer {
   readonly wire: Wire;
   /** Resolves when the server has let them in. */
@@ -29,10 +29,13 @@ export class TablePlayer {
   /** While they pause: the table as they saw it last. */
   private seen: StateSnapshotEvent | "nothing" | undefined;
 
+  private tellOver: (() => void) | undefined;
+
   /** `answered` hears how long the server took to answer each play, one it refused too. */
   constructor(
     who: Who,
-    private readonly answered: (ms: number) => void = () => undefined
+    private readonly answered: (ms: number) => void = () => undefined,
+    private readonly thinksMs = 0
   ) {
     this.wire = new Wire(who, "/ws", PING_MS, (frame) => this.hear(frame));
     this.isIn = this.wire.next("WELCOME");
@@ -57,6 +60,11 @@ export class TablePlayer {
     await left;
   }
 
+  /** Resolves when the game at the table has ended. */
+  untilOver(): Promise<void> {
+    return new Promise((resolve) => (this.tellOver = resolve));
+  }
+
   /** Says nothing until they go on: then whatever is their turn by that time. */
   pause(): void {
     this.seen ??= "nothing";
@@ -69,8 +77,10 @@ export class TablePlayer {
   }
 
   private hear(frame: Frame): void {
-    if (frame.type === "STATE_SNAPSHOT") this.look(frame);
-    else if (this.said !== undefined && isAnswerTo(this.said, frame)) this.take(this.said, frame.type === "ERROR");
+    if (frame.type === "STATE_SNAPSHOT") {
+      if (frame.snapshot.phase === "gameEnd") this.tellOver?.();
+      this.look(frame);
+    } else if (this.said !== undefined && isAnswerTo(this.said, frame)) this.take(this.said, frame.type === "ERROR");
   }
 
   private look(frame: StateSnapshotEvent): void {
@@ -81,7 +91,10 @@ export class TablePlayer {
     const { roomId, snapshot } = frame;
     const { turnId } = snapshot;
     if (turnId === undefined || turnId === this.lastTurnId) return;
-    this.say(roomId, turnId, playsOf(snapshot));
+    const plays = playsOf(snapshot);
+    if (this.thinksMs === 0 || plays.length === 0) return this.say(roomId, turnId, plays);
+    this.lastTurnId = turnId;
+    setTimeout(() => this.say(roomId, turnId, plays), this.thinksMs);
   }
 
   private say(roomId: string, turnId: string, [play, ...otherwise]: readonly Play[]): void {

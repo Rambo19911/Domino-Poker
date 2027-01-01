@@ -1,9 +1,9 @@
 import process from "node:process";
 
-import { PROTOCOL_VERSION, type ClientMessage, type ServerEvent, type social } from "@domino-poker/shared";
+import { PROTOCOL_VERSION, type ClientMessage, type league, type ServerEvent, type social } from "@domino-poker/shared";
 import { WebSocket } from "ws";
 
-export type Frame = ServerEvent | social.ServerMessage;
+export type Frame = ServerEvent | social.ServerMessage | league.ServerMessage;
 
 /** The server a load test talks to, and who somebody is there. */
 export interface Who {
@@ -12,6 +12,8 @@ export interface Who {
   readonly token: string;
   /** Where they come from: the server is told as by the proxy before it, and counts by it. */
   readonly address: string;
+  /** What the page can hear beside the rooms, by the names `HELLO` has for it. */
+  readonly capabilities?: readonly string[];
 }
 
 /** Whoever waits longer than this waits for something that hangs: no computer is so slow. */
@@ -30,14 +32,14 @@ export class Wire {
   private readonly waiting = new Map<Frame["type"], (frame: Frame) => void>();
 
   constructor(
-    { server, token, address }: Who,
+    { server, token, address, capabilities }: Who,
     private readonly path: string,
     pingMs: number,
     private readonly onFrame: (frame: Frame) => void
   ) {
     const clientId = `load-${process.pid}-${(wires += 1)}`;
     this.socket = new WebSocket(server.replace("http", "ws") + path, { headers: { "x-forwarded-for": address } });
-    this.socket.on("open", () => this.say({ type: "HELLO", protocolVersion: PROTOCOL_VERSION, clientBuild: "load-test", clientId, authToken: token }));
+    this.socket.on("open", () => this.say({ type: "HELLO", protocolVersion: PROTOCOL_VERSION, clientBuild: "load-test", clientId, authToken: token, ...(capabilities === undefined ? {} : { capabilities: [...capabilities] }) }));
     this.socket.on("message", (raw: Buffer) => this.take(raw));
     // What went wrong is told by the end that follows.
     this.socket.on("error", () => undefined);
@@ -48,7 +50,7 @@ export class Wire {
     this.pings = setInterval(() => this.say({ type: "PING", clientTime: Date.now() }), pingMs);
   }
 
-  say(message: ClientMessage): void {
+  say(message: ClientMessage | league.ClientMessage): void {
     if (this.socket.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
   }
 
